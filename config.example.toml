@@ -140,6 +140,8 @@ enabled = false
 android = false
 appstore = false
 testflight = false
+phoenix = false
+phoenixChannelId = "1578081902185812069"
 api = ""
 # without it the tracker only polls
 webhookSecret = ""

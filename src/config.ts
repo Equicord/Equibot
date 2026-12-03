@@ -104,6 +104,8 @@ const ConfigSchema = pipe(
             android: optional(boolean(), false),
             appstore: optional(boolean(), false),
             testflight: optional(boolean(), false),
+            phoenix: optional(boolean(), false),
+            phoenixChannelId: optionalString(),
             // without it the tracker only polls
             webhookSecret: optionalString()
         })
