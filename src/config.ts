@@ -52,6 +52,7 @@ const ConfigSchema = pipe(
             mod: string(),
             helper: string(),
             donor: string(),
+            friends: string(),
             regular: string(),
             vip: string(),
             fileWhitelist: string(),

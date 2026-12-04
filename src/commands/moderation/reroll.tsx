@@ -3,12 +3,12 @@ import { ButtonStyles, CreateMessageOptions, EditMessageOptions, User } from "oc
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { Emoji } from "~/constants";
-import { drawRoleIcon, rerollCotd, rerollDonor, rerollHelper } from "~/modules/regularCotd";
+import { drawRoleIcon, rerollCotd, rerollDonor, rerollFriends, rerollHelper } from "~/modules/regularCotd";
 import { handleComponentInteraction } from "~/SlashCommands";
 import { toHexColorString } from "~/util/text";
 import { ActionRow, Button, ComponentMessage, Container, MediaGallery, MediaGalleryItem, TextDisplay } from "~components";
 
-export type Role = "regular" | "helper" | "donor";
+export type Role = "regular" | "helper" | "donor" | "friends";
 
 export const ROLE_ALIASES: Record<string, Role> = {
     regular: "regular",
@@ -29,10 +29,13 @@ export const ROLE_ALIASES: Record<string, Role> = {
     donator: "donor",
     supporter: "donor",
     sub: "donor",
+    f: "friends",
+    friend: "friends",
+    friends: "friends",
 };
 
 async function reroll(role: Role, hex?: string, interactionUser?: User): Promise<CreateMessageOptions & EditMessageOptions> {
-    const color = role === "regular" ? await rerollCotd(hex) : role === "helper" ? await rerollHelper(hex) : await rerollDonor(hex);
+    const color = await { regular: rerollCotd, helper: rerollHelper, donor: rerollDonor, friends: rerollFriends }[role](hex);
     const image = await drawRoleIcon(color);
 
     return (
@@ -127,6 +130,17 @@ handleComponentInteraction({
     async handle(interaction) {
         await interaction.deferUpdate();
         const result = await reroll("donor", undefined, interaction.user);
+        await interaction.editOriginal(result);
+    }
+});
+
+handleComponentInteraction({
+    customID: "reroll:friends",
+    guildOnly: true,
+    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    async handle(interaction) {
+        await interaction.deferUpdate();
+        const result = await reroll("friends", undefined, interaction.user);
         await interaction.editOriginal(result);
     }
 });

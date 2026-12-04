@@ -193,7 +193,28 @@ export async function rerollDonor(inputHex?: string) {
     return hexColor;
 }
 
+export async function rerollFriends(inputHex?: string) {
+    const hexColor = inputHex ?? randomHexColor();
+    const {
+        name: {
+            closest_named_hex: hex
+        }
+    } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
+
+    const color = parseInt(hex.slice(1), 16);
+
+    await getHomeGuild()!.editRole(Config.roles.friends, {
+        colors: {
+            primaryColor: color,
+        },
+        reason: "Rerolled color of the day"
+    });
+
+    return hexColor;
+}
+
 
 daily(rerollCotd);
 daily(rerollHelper);
 daily(rerollDonor);
+daily(rerollFriends);
