@@ -96,7 +96,7 @@ const ConfigSchema = pipe(
         qwen: optional(
             object({
                 enabled: optional(boolean(), false),
-                baseUrl: optional(string(), "http://127.0.0.1:8081/v1")
+                baseUrl: optional(string(), "http://127.0.0.1:8091/v1")
             }),
             {}
         ),

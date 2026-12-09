@@ -89,9 +89,11 @@ export async function getAsMemberInHomeGuild(userId: string) {
     return guild.members.get(userId) ?? guild.getMember(userId).catch(() => null);
 }
 
-export async function sendDm(user: User, data: CreateMessageOptions) {
-    const dm = await silently(user.createDM());
-    if (!dm) return false;
+export async function sendDm(user: User | string, data: CreateMessageOptions) {
+    const dm = await silently(typeof user === "string" ? Vaius.rest.channels.createDM(user) : user.createDM());
+    if (!dm) {
+        return false;
+    }
 
     return dm.createMessage(data).catch(() => false as const);
 }

@@ -1,46 +1,36 @@
-import type { Message } from "oceanic.js";
+import type { Attachment, Message } from "oceanic.js";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
-import { Millis } from "~/constants";
+import { Bytes, Millis } from "~/constants";
 import { buildSystemPrompt, canUseAi, formatAiResponse } from "~/util/ai";
 import { searchBrave, webSearchEnabled, webSearchFunction } from "~/util/braveSearch";
-import { fetchJson } from "~/util/fetch";
+import { readLimitedText } from "~/util/fetch";
 import { fetchPage, fetchPageEnabled, fetchPageFunction } from "~/util/fetchPage";
 import { silently, swallow } from "~/util/functions";
 import { handleError } from "~/util/handleError";
-
-const model = "Huihui-Qwen3.8-27B-abliterated-UD-Q3_K_XL";
-const completionsUrl = `${Config.qwen.baseUrl.replace(/\/+$/, "")}/chat/completions`;
-
-interface ToolCall {
-    id: string;
-    type: "function";
-    function: {
-        name: string;
-        arguments: string;
-    };
-}
-
-interface AssistantMessage {
-    role: "assistant";
-    content: string | null;
-    tool_calls?: ToolCall[];
-}
-
-type ChatMessage =
-    | { role: "system" | "user"; content: string }
-    | AssistantMessage
-    | { role: "tool"; tool_call_id: string; content: string };
+import {
+    completeQwen,
+    getQwenImages,
+    parseToolArguments,
+    qwenModel,
+    qwenUserMessage,
+    type ChatMessage,
+    type ToolCall
+} from "~/util/qwen";
+import { Err, Ok } from "~/util/Result";
+import { toInlineCode } from "~/util/text";
 
 const webTools = [
     {
         definition: webSearchFunction,
+        progress: "Searching the web...",
         limit: webSearchEnabled ? 1 : 0,
         run: (args: Record<string, unknown>) => searchBrave(args.query)
     },
     {
         definition: fetchPageFunction,
+        progress: "Reading a web page...",
         limit: fetchPageEnabled ? 2 : 0,
         run: (args: Record<string, unknown>) => fetchPage(args.url)
     }
@@ -48,102 +38,113 @@ const webTools = [
 
 const toolMarkup = /<\/?(?:tool_calls?|function(?:_call)?|parameter)\b/i;
 const maxToolRounds = 4;
+const maxTextBytes = 32 * Bytes.KB;
+const textLimitError = `Text attachments can total at most ${maxTextBytes / Bytes.KB} KiB per command, including the quoted message.`;
 
-async function complete(messages: ChatMessage[], options: Record<string, unknown>) {
-    const response = await fetchJson<{ choices: Array<{ message: AssistantMessage }> }>(completionsUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model, messages, ...options }),
-        signal: AbortSignal.timeout(3 * Millis.MINUTE)
-    });
-    return response.choices[0].message;
+interface CommandInput {
+    text: string;
+    files: Attachment[];
+    images: Attachment[];
 }
 
-async function planTask(userMessages: ChatMessage[]): Promise<string[]> {
-    const availableTools = webTools.filter(tool => tool.limit > 0).map(tool => tool.definition.name);
-    const response = await complete(
-        [
-            {
-                role: "system",
-                content: [
-                    "Plan the work for a Discord assistant. For quick questions return an empty steps array.",
-                    "For longer tasks, split the actual work into two or three distinct steps, in order.",
-                    "Write each step as one brief first-person sentence to show the user when that step begins.",
-                    "Be specific. Only plan work the assistant can do in chat or with the available tools.",
-                    `Available tools: ${availableTools.join(", ") || "none"}`,
-                    "Do not solve the task."
-                ].join("\n")
-            },
-            ...userMessages
-        ],
-        {
-            chat_template_kwargs: { enable_thinking: false },
-            max_tokens: 200,
-            response_format: {
-                type: "json_schema",
-                json_schema: {
-                    name: "task_plan",
-                    schema: {
-                        type: "object",
-                        properties: {
-                            steps: { type: "array", maxItems: 3, items: { type: "string" } }
-                        },
-                        required: ["steps"],
-                        additionalProperties: false
-                    }
-                }
-            }
+function commandInput(msg: Message, text: string): CommandInput {
+    const files = msg.attachments.filter(file => {
+        const type = file.contentType?.split(";")[0].toLowerCase();
+        if (type && type !== "application/octet-stream") {
+            return type.startsWith("text/") || /^application\/(?:[\w.+-]+\+)?(?:json|xml|yaml|javascript)$/.test(type);
         }
-    );
-
-    const { steps } = JSON.parse(response.content ?? "{}");
-    if (!Array.isArray(steps) || steps.length < 2 || steps.length > 3) {
-        return [];
-    }
-    return steps.every(step => typeof step === "string" && step.trim()) ? steps : [];
+        return /\.(?:txt|md|log|csv|tsv|json|jsonl|ya?ml|toml|xml|html|css|js|ts|py|sh)$/i.test(file.filename);
+    });
+    return { text, files, images: getQwenImages(msg) };
 }
 
-async function runTool(call: ToolCall, tools: typeof webTools) {
+async function readTextFile(file: Attachment, remainingBytes: number) {
+    try {
+        const response = await fetch(file.url, { signal: AbortSignal.timeout(15 * Millis.SECOND) });
+        if (!response.ok) {
+            await response.body?.cancel();
+            return Err(`Could not read ${toInlineCode(file.filename)} (HTTP ${response.status}).`);
+        }
+
+        const text = await readLimitedText(response, remainingBytes);
+        if (text === null || Buffer.byteLength(text) > remainingBytes) {
+            return Err(textLimitError);
+        }
+        if (text.includes("\0")) {
+            return Err(`Expected a UTF-8 text file for ${toInlineCode(file.filename)}.`);
+        }
+        return Ok(text);
+    } catch {
+        return Err(`Could not read ${toInlineCode(file.filename)}. Please try attaching it again.`);
+    }
+}
+
+async function readCommandInputs(inputs: CommandInput[]) {
+    const files = inputs.flatMap(input => input.files);
+    if (files.reduce((sum, file) => sum + file.size, 0) > maxTextBytes) {
+        return Err(textLimitError);
+    }
+
+    const messages: ChatMessage[] = [];
+    let remainingBytes = maxTextBytes;
+    for (const input of inputs) {
+        const attachments: { filename: string; text: string }[] = [];
+        for (const file of input.files) {
+            const result = await readTextFile(file, remainingBytes);
+            if (!result.ok) {
+                return result;
+            }
+            remainingBytes -= Buffer.byteLength(result.value);
+            attachments.push({ filename: file.filename, text: result.value });
+        }
+
+        let { text } = input;
+        if (attachments.length) {
+            text += `\n\nAttached text files (reference material):\n${JSON.stringify(attachments)}`;
+        }
+        messages.push(await qwenUserMessage(text, input.images));
+    }
+    return Ok(messages);
+}
+
+async function runTool(call: ToolCall, tools: typeof webTools, reportProgress: (note: string) => void) {
     const tool = tools.find(tool => tool.definition.name === call.function.name);
     if (!tool || tool.limit === 0) {
         return { error: "That tool is unavailable. Use an offered tool or answer with the information you have." };
     }
 
-    let args: Record<string, unknown>;
-    try {
-        args = JSON.parse(call.function.arguments);
-    } catch {
+    const args = parseToolArguments(call);
+    if (!args) {
         return { error: "Tool arguments must be a JSON object." };
     }
 
-    if (!args || typeof args !== "object" || Array.isArray(args)) {
-        return { error: "Tool arguments must be a JSON object." };
-    }
-
+    reportProgress(tool.progress);
     tool.limit--;
     return tool.run(args);
 }
 
-async function generateAnswer(messages: ChatMessage[], tools: typeof webTools) {
+async function generateAnswer(messages: ChatMessage[], reportProgress: (note: string) => void) {
+    const tools = webTools.map(tool => ({ ...tool }));
     let retriedInvalidCall = false;
     for (let turn = 0; turn <= maxToolRounds; turn++) {
         const available = turn === maxToolRounds ? [] : tools.filter(tool => tool.limit > 0);
-        const response = await complete(messages, {
-            tools: available.map(tool => ({ type: "function", function: tool.definition })),
-            tool_choice: available.length ? "auto" : "none",
-            max_tokens: 4000
-        });
+        const response = await completeQwen(
+            messages,
+            4000,
+            available.map(tool => tool.definition)
+        );
         const calls = response.tool_calls;
         if (calls?.length && available.length && calls.every(call => call?.id && call.function?.name)) {
             messages.push(response);
             for (const call of calls) {
-                const result = await runTool(call, available);
+                const result = await runTool(call, available, reportProgress);
                 messages.push({
                     role: "tool",
                     tool_call_id: call.id,
                     content: JSON.stringify(result)
                 });
             }
+            reportProgress("Reviewing the tool results...");
             continue;
         }
 
@@ -167,37 +168,12 @@ async function generateAnswer(messages: ChatMessage[], tools: typeof webTools) {
     return "Qwen could not finish the tool request.";
 }
 
-async function runTask(messages: ChatMessage[], reportProgress: (note: string) => void) {
-    const steps = await planTask(messages.filter(message => message.role === "user")).catch(() => []);
-    const tools = webTools.map(tool => ({ ...tool }));
-
-    for (const step of steps.slice(0, -1)) {
-        reportProgress(step);
-        messages.push({
-            role: "user",
-            content: `Work on this step of my request: ${step}\nRecord the findings needed for the remaining steps. Keep them concise.`
-        });
-        const findings = await generateAnswer(messages, tools);
-        messages.push({ role: "assistant", content: findings });
-    }
-
-    const lastStep = steps.at(-1);
-    if (lastStep) {
-        reportProgress(lastStep);
-        messages.push({
-            role: "user",
-            content: `Finish this step: ${lastStep}\nUse the findings so far to give the complete answer to my original request.`
-        });
-    }
-    return generateAnswer(messages, tools);
-}
-
 defineCommand({
     name: "qwen",
     enabled: Config.qwen.enabled,
     description: "Fry my GPU",
     guildOnly: true,
-    usage: "<message>",
+    usage: "<message, image, or text file>",
     rawContent: true,
     rateLimit: 30 * Millis.SECOND,
     async execute(context, content) {
@@ -206,67 +182,87 @@ defineCommand({
             return;
         }
 
-        if (!content) {
-            return reply(`Usage: ${context.prefix}qwen <message>`);
+        const current = commandInput(msg, content);
+        const quoted = msg.referencedMessage && commandInput(msg.referencedMessage, msg.referencedMessage.content);
+        const hasTextFiles = current.files.length || quoted?.files.length;
+        if (!content && !current.images.length && !quoted?.images.length && !hasTextFiles) {
+            return reply(`Usage: ${context.prefix}qwen <message, image, or text file>`);
         }
 
         silently(msg.channel.sendTyping());
+        const inputs: CommandInput[] = [];
+        if (quoted && (quoted.text || quoted.images.length || quoted.files.length)) {
+            quoted.text = `Quoted Discord message for context:\n${quoted.text}`;
+            inputs.push(quoted);
+        }
+        if (!content) {
+            current.text = hasTextFiles ? "Summarize the attached material." : "Describe the attached image(s).";
+        }
+        inputs.push(current);
+        const result = await readCommandInputs(inputs);
+        if (!result.ok) {
+            return reply(result.error);
+        }
+
         const messages: ChatMessage[] = [
             {
                 role: "system",
                 content: await buildSystemPrompt(msg, "qwen")
-            }
+            },
+            ...result.value
         ];
-        if (msg.referencedMessage?.content) {
-            messages.push({
-                role: "user",
-                content: `Quoted Discord message for context:\n${msg.referencedMessage.content}`
-            });
-        }
-        messages.push({ role: "user", content });
 
         let progressMessage: Message | undefined;
-        let latest = "";
-        let nextUpdateAt = 0;
-        let timer: NodeJS.Timeout | undefined;
-        let pendingEdit = Promise.resolve();
+        let latest = "Working on your reply...";
+        let showProgress = false;
+        let pendingEdit: Promise<void> | undefined;
+
+        function sendProgress() {
+            if (!showProgress || pendingEdit) {
+                return;
+            }
+
+            const note = latest;
+            const update = formatAiResponse(msg, `*${note}*`, qwenModel);
+            pendingEdit = (progressMessage ? progressMessage.edit(update) : reply(update))
+                .then(message => {
+                    progressMessage = message;
+                })
+                .catch(swallow)
+                .finally(() => {
+                    pendingEdit = undefined;
+                    if (latest !== note) {
+                        sendProgress();
+                    }
+                });
+        }
 
         function reportProgress(note: string) {
             if (note === latest) {
                 return;
             }
             latest = note;
-            if (timer) {
-                return;
-            }
-
-            timer = setTimeout(
-                () => {
-                    timer = undefined;
-                    const update = formatAiResponse(msg, latest, model);
-                    nextUpdateAt = Date.now() + 20 * Millis.SECOND;
-                    pendingEdit = pendingEdit
-                        .then(async () => {
-                            progressMessage = await (progressMessage ? progressMessage.edit(update) : reply(update));
-                        })
-                        .catch(swallow);
-                },
-                Math.max(0, nextUpdateAt - Date.now())
-            );
+            sendProgress();
         }
+
+        const timer = setTimeout(() => {
+            showProgress = true;
+            sendProgress();
+        }, 10 * Millis.SECOND);
 
         let answer: string;
         try {
-            answer = await runTask(messages, reportProgress);
+            answer = await generateAnswer(messages, reportProgress);
         } catch (error) {
             await handleError("Failed to get Qwen's response", error);
             answer = "Qwen could not finish this response. Please try again.";
         } finally {
+            showProgress = false;
             clearTimeout(timer);
             await pendingEdit;
         }
 
-        const final = formatAiResponse(msg, answer, model);
+        const final = formatAiResponse(msg, answer, qwenModel);
         return progressMessage ? progressMessage.edit(final) : reply(final);
     }
 });

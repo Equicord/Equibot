@@ -2,7 +2,7 @@ import { AnyTextableChannel, Member, Message, User } from "oceanic.js";
 
 import { CommandContext, Commands } from "./Commands";
 import Config from "./config";
-import { Emoji, Millis } from "./constants";
+import { Emoji, Millis, PROD } from "./constants";
 import { BotState } from "./db/botState";
 import { emojiCacheReady, ensureEmojis, getEmojiForReaction } from "./modules/emojiManager";
 import { handleGithubLines } from "./modules/githubLines";
@@ -77,7 +77,7 @@ async function handleMessage(msg: Message, isEdit: boolean) {
 
     moderateMessage(msg, isEdit);
 
-    if (!isEdit) {
+    if (!isEdit && PROD) {
         ocrMessage(msg);
         handleIntroduction(msg);
         handleGithubLines(msg);
