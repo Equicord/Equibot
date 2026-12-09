@@ -22,13 +22,13 @@ const MAX_OCR_TOTAL_BYTES = 24 * Bytes.MB;
 const MAX_IMAGE_DIMENSION = 8_000;
 const MAX_IMAGE_PIXELS = 40_000_000;
 
-export async function ocrMessage(msg: Message) {
+export async function ocrMessage(msg: Message, isEdit: boolean) {
     if (!PROD && msg.channelID !== Config.channels.dev) return;
     if (!msg.inCachedGuildChannel()) return;
 
     // Don't early return here even if we match, we still want to process images for moderation purposes.
     // This can trigger an auto-response even if the message is later moderated but the alternative is delaying the response, which is worse.
-    const responseMessage = await maybeAutoRespond(msg, msg.content, AutoResponseContentType.TEXT);
+    const responseMessage = isEdit ? null : await maybeAutoRespond(msg, msg.content, AutoResponseContentType.TEXT);
 
     let totalBytes = 0;
     const attachments = msg.attachments.filter(att => {
@@ -82,7 +82,7 @@ export async function ocrMessage(msg: Message) {
     }
 
     // If an auto-response was already triggered earlier by the message content, don't trigger another one on images
-    if (responseMessage) return;
+    if (responseMessage || isEdit) return;
 
     for (const { text } of results) {
         if (await maybeAutoRespond(msg, text, AutoResponseContentType.IMAGES)) return;

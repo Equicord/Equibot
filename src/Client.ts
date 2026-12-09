@@ -77,10 +77,12 @@ async function handleMessage(msg: Message, isEdit: boolean) {
 
     moderateMessage(msg, isEdit);
 
-    if (!isEdit && PROD) {
-        ocrMessage(msg);
-        handleIntroduction(msg);
-        handleGithubLines(msg);
+    if (PROD) {
+        ocrMessage(msg, isEdit);
+        if (!isEdit) {
+            handleIntroduction(msg);
+            handleGithubLines(msg);
+        }
     }
 
     await emojiCacheReady;
