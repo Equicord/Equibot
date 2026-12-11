@@ -1,7 +1,9 @@
 import { Member } from "oceanic.js";
+
 import Config from "~/config";
 import { IGNORE_BADGES, Millis } from "~/constants";
 import { fetchJsons } from "~/util/fetch";
+
 import { Vaius } from "../Vaius";
 
 let cachedEquicordDevs: Set<string> | null = null;
@@ -61,9 +63,9 @@ async function checkIfDevOrDonor(member: Member) {
                     roles: [...member.roles, ...rolesToAdd],
                     reason: "Acknowledged as a Contributor and/or Donor"
                 });
-            } catch (err) { }
+            } catch (err) {}
         }
-    } catch (err) { }
+    } catch (err) {}
 }
 
 export function initRoleListeners() {

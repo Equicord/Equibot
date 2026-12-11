@@ -6,11 +6,13 @@
     "scripts": {
         "start": "node --enable-source-maps . EQUIBOT",
         "build": "node scripts/build.mjs",
-        "test": "pnpm lint && pnpm testTypes",
-        "testTypes": "tsc --noEmit",
-        "genTypes": "node scripts/genTypes.mjs",
-        "lint": "eslint . --ext .js,.ts",
-        "lint:fix": "pnpm lint --fix"
+        "test": "pnpm fmt:check && pnpm lint && pnpm test:types",
+        "test:types": "pnpm generate-types && tsc --noEmit",
+        "generate-types": "node scripts/generate-types.mjs",
+        "lint": "oxlint",
+        "lint:fix": "pnpm lint --fix",
+        "fmt": "oxfmt",
+        "fmt:check": "oxfmt --check"
     },
     "keywords": [],
     "author": "Vendicated <vendicated+npm@riseup.net>",
@@ -39,19 +41,16 @@
         "ws": "^8.22.0"
     },
     "devDependencies": {
-        "@stylistic/eslint-plugin": "^5.10.0",
         "@types/node": "^26.6.5",
         "@types/ws": "^8.18.2",
-        "@typescript-eslint/parser": "^8.72.0",
         "esbuild": "^0.28.2",
-        "eslint": "^10.13.0",
-        "eslint-plugin-simple-import-sort": "^14.0.0",
-        "eslint-plugin-unused-imports": "^4.4.1",
+        "oxfmt": "^0.78.0",
+        "oxlint": "^1.93.0",
+        "oxlint-tsgolint": "^7.0.2005",
         "pino-pretty": "^13.2.0",
         "tslib": "^2.8.1",
         "type-fest": "^5.10.0",
-        "typescript": "^7.0.2",
-        "typescript-eslint": "^8.72.0"
+        "typescript": "^6.0.3"
     },
     "engines": {
         "node": ">=24"

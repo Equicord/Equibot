@@ -1,14 +1,15 @@
 import { mkdtemp, readFile, rm } from "fs/promises";
-import { ButtonStyles, ComponentTypes, Message, MessageFlags } from "oceanic.js";
 import { tmpdir } from "os";
 import { join } from "path";
 
-import { Vaius } from "~/Vaius";
+import { ButtonStyles, ComponentTypes, Message, MessageFlags } from "oceanic.js";
+
 import { BotState } from "~/db/botState";
 import { execFileP } from "~/util/childProcess";
 import { reply } from "~/util/discord";
 import { downloadToFile } from "~/util/fetch";
 import { buildContent } from "~/util/muteScreenrecordingsFormat";
+import { Vaius } from "~/Vaius";
 
 async function muteVideo(file: string, outFile: string) {
     const res = await execFileP("ffmpeg", ["-i", file, "-c", "copy", "-an", outFile]);
@@ -54,27 +55,31 @@ Vaius.on("messageCreate", async msg => {
         await reply(msg, {
             content: buildContent(msg.author.id, msg.content),
             flags: MessageFlags.SUPPRESS_EMBEDS,
-            files: [{
-                contents: await readFile(mutedFile),
-                name: video.filename
-            }],
-            components: [{
-                type: ComponentTypes.ACTION_ROW,
-                components: [
-                    {
-                        type: ComponentTypes.BUTTON,
-                        customID: `mute-screenrecordings-edit:${msg.author.id}`,
-                        style: ButtonStyles.SECONDARY,
-                        label: "Edit"
-                    },
-                    {
-                        type: ComponentTypes.BUTTON,
-                        customID: `mute-screenrecordings-delete:${msg.author.id}`,
-                        style: ButtonStyles.DANGER,
-                        label: "Delete"
-                    }
-                ]
-            }]
+            files: [
+                {
+                    contents: await readFile(mutedFile),
+                    name: video.filename
+                }
+            ],
+            components: [
+                {
+                    type: ComponentTypes.ACTION_ROW,
+                    components: [
+                        {
+                            type: ComponentTypes.BUTTON,
+                            customID: `mute-screenrecordings-edit:${msg.author.id}`,
+                            style: ButtonStyles.SECONDARY,
+                            label: "Edit"
+                        },
+                        {
+                            type: ComponentTypes.BUTTON,
+                            customID: `mute-screenrecordings-delete:${msg.author.id}`,
+                            style: ButtonStyles.DANGER,
+                            label: "Delete"
+                        }
+                    ]
+                }
+            ]
         });
         await msg.delete();
     } finally {

@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+
 import { FastifyReply, FastifyRequest } from "fastify";
 import { AnyTextableChannel, Message } from "oceanic.js";
 import { InferOutput, nullable, number, object, parse, safeParse, string, union } from "valibot";
@@ -16,11 +17,14 @@ import { silently } from "~/util/functions";
 
 const { clientId, clientSecret, enabled, pat } = Config.githubLinking;
 
-export const githubAuthStates = new Map<string, {
-    id: string;
-    timeoutId: NodeJS.Timeout;
-    message: Message<AnyTextableChannel>;
-}>();
+export const githubAuthStates = new Map<
+    string,
+    {
+        id: string;
+        timeoutId: NodeJS.Timeout;
+        message: Message<AnyTextableChannel>;
+    }
+>();
 
 const userSchema = object({
     login: string(),
@@ -29,12 +33,14 @@ const userSchema = object({
 
 const sponsorSchema = object({
     user: object({
-        sponsorshipForViewerAsSponsorable: nullable(object({
-            tier: object({
-                name: string(),
-                monthlyPriceInDollars: number()
+        sponsorshipForViewerAsSponsorable: nullable(
+            object({
+                tier: object({
+                    name: string(),
+                    monthlyPriceInDollars: number()
+                })
             })
-        }))
+        )
     })
 });
 
@@ -74,18 +80,18 @@ async function countCommitsByAuthor(userLogin, accessToken) {
 
 type User = InferOutput<typeof userSchema>;
 
-class CheckError extends Error { }
+class CheckError extends Error {}
 
 const LinkedRoles: Array<{
     name: string;
     id: string;
     check(user: User, accessToken: string): Promise<false | string>;
 }> = [
-        {
-            name: "Donor",
-            id: Config.roles.donor,
-            async check(user, accessToken) {
-                const query = `
+    {
+        name: "Donor",
+        id: Config.roles.donor,
+        async check(user, accessToken) {
+            const query = `
                     {
                         user(login: ${JSON.stringify(user.login)}) {
                             sponsorshipForViewerAsSponsorable(activeOnly: true) {
@@ -98,62 +104,66 @@ const LinkedRoles: Array<{
                     }
                 `;
 
-                const res = await fetchJson("https://api.github.com/graphql", {
-                    method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${pat}`
-                    },
-                    body: JSON.stringify({ query })
-                }).catch(() => null);
+            const res = await fetchJson("https://api.github.com/graphql", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${pat}`
+                },
+                body: JSON.stringify({ query })
+            }).catch(() => null);
 
-                if (!res) return false;
+            if (!res) return false;
 
-                const sponsorInfo = safeParse(sponsorSchema, res.data);
-                if (!sponsorInfo.success) return false;
+            const sponsorInfo = safeParse(sponsorSchema, res.data);
+            if (!sponsorInfo.success) return false;
 
-                const sponsorTier = sponsorInfo.output.user.sponsorshipForViewerAsSponsorable?.tier;
-                if (sponsorTier) return `Based on your ${sponsorTier.name} sponsorship`;
+            const sponsorTier = sponsorInfo.output.user.sponsorshipForViewerAsSponsorable?.tier;
+            if (sponsorTier) return `Based on your ${sponsorTier.name} sponsorship`;
 
-                return false;
-            }
-        },
-        {
-            name: "Contributor",
-            id: Config.roles.contributor,
-            async check(user, accessToken) {
-                let total = 0;
+            return false;
+        }
+    },
+    {
+        name: "Contributor",
+        id: Config.roles.contributor,
+        async check(user, accessToken) {
+            let total = 0;
 
-                const orgRes = await fetchJson(
-                    `https://api.github.com/search/commits?q=author:${user.login}+org:Equicord&per_page=1`, {
+            const orgRes = await fetchJson(
+                `https://api.github.com/search/commits?q=author:${user.login}+org:Equicord&per_page=1`,
+                {
                     headers: {
                         Authorization: `Bearer ${accessToken}`
                     }
-                }).catch(() => null);
-
-                if (orgRes) {
-                    const org = safeParse(orgSchema, orgRes);
-                    if (org.success) total += org.output.total_count;
                 }
+            ).catch(() => null);
 
-                const repoTotal = await countCommitsByAuthor(user.login, accessToken);
-                total += repoTotal;
-
-                if (total === 0) return false;
-                return `Based on ${total} commits`;
+            if (orgRes) {
+                const org = safeParse(orgSchema, orgRes);
+                if (org.success) total += org.output.total_count;
             }
-        }
-    ];
 
-enabled && fastify.register(
-    (fastify, opts, done) => {
-        function get<const Keys extends ReadonlyArray<string>>(
-            route: string,
-            extraKeys: Keys,
-            handler: (request: FastifyRequest & { query: Record<Keys[number] | "userId" | "state", string>; }, response: FastifyReply) => unknown
-        ) {
-            fastify.get<{ Querystring: Record<Keys[number], string>; }>(
-                route,
-                {
+            const repoTotal = await countCommitsByAuthor(user.login, accessToken);
+            total += repoTotal;
+
+            if (total === 0) return false;
+            return `Based on ${total} commits`;
+        }
+    }
+];
+
+enabled &&
+    fastify.register(
+        (fastify, opts, done) => {
+            function get<const Keys extends ReadonlyArray<string>>(
+                route: string,
+                extraKeys: Keys,
+                handler: (
+                    request: FastifyRequest & { query: Record<Keys[number] | "userId" | "state", string> },
+                    response: FastifyReply
+                ) => unknown
+            ) {
+                fastify.get<{ Querystring: Record<Keys[number], string> }>(route, {
                     schema: {
                         querystring: {
                             type: "object",
@@ -172,16 +182,12 @@ enabled && fastify.register(
                         done();
                     },
                     handler: handler as any
-                }
-            );
-        }
+                });
+            }
 
-        const getRedirectUri = (userId: string) => `${Config.httpServer.domain}/github/callback?userId=${userId}`;
+            const getRedirectUri = (userId: string) => `${Config.httpServer.domain}/github/callback?userId=${userId}`;
 
-        get(
-            "/authorize",
-            [],
-            (req, res) => {
+            get("/authorize", [], (req, res) => {
                 const params = new URLSearchParams({
                     client_id: clientId ?? "",
                     redirect_uri: getRedirectUri(req.query.userId),
@@ -190,16 +196,11 @@ enabled && fastify.register(
                 });
 
                 return res.redirect(`https://github.com/login/oauth/authorize?${params}`);
-            }
-        );
+            });
 
-        get(
-            "/callback",
-            ["code"],
-            async (req, res) => {
+            get("/callback", ["code"], async (req, res) => {
                 const state = githubAuthStates.get(req.query.userId);
-                if (!state)
-                    throw new Error("Something went wrong");
+                if (!state) throw new Error("Something went wrong");
 
                 const githubResponse = await fetch("https://github.com/login/oauth/access_token", {
                     method: "POST",
@@ -215,10 +216,9 @@ enabled && fastify.register(
                     })
                 });
 
-                if (!githubResponse.ok)
-                    return res.status(400).send("Failed to authorize with GitHub");
+                if (!githubResponse.ok) return res.status(400).send("Failed to authorize with GitHub");
 
-                const { access_token: accessToken } = await githubResponse.json() as any;
+                const { access_token: accessToken } = (await githubResponse.json()) as any;
 
                 const githubUser = await fetchJson("https://api.github.com/user", {
                     headers: {
@@ -228,8 +228,7 @@ enabled && fastify.register(
                     .then(data => parse(userSchema, data))
                     .catch(() => null);
 
-                if (!githubUser)
-                    return res.status(400).send("Failed to fetch user data from GitHub");
+                if (!githubUser) return res.status(400).send("Failed to fetch user data from GitHub");
 
                 const userAsMember = await getAsMemberInHomeGuild(req.query.userId);
                 if (!userAsMember)
@@ -239,21 +238,19 @@ enabled && fastify.register(
                 githubAuthStates.delete(req.query.userId);
 
                 try {
-                    var rolesToAdd = await Promise.all(LinkedRoles.map(async data => (
-                        {
+                    var rolesToAdd = await Promise.all(
+                        LinkedRoles.map(async data => ({
                             name: data.name,
                             id: data.id,
                             result: await data.check(githubUser, accessToken)
-                        }
-                    )));
+                        }))
+                    );
                     rolesToAdd = rolesToAdd.filter(role => role.result !== false);
                 } catch (err) {
                     if (!(err instanceof CheckError))
                         handleError(`Error while linking role for ${req.query.userId}`, err);
 
-                    const message = err instanceof CheckError
-                        ? err.message
-                        : "Something unexpected happen";
+                    const message = err instanceof CheckError ? err.message : "Something unexpected happen";
 
                     return res.status(400).send(`Failed to link Github: ${message}.\n\nPlease try again later.`);
                 }
@@ -261,17 +258,15 @@ enabled && fastify.register(
                 let result = `Successfully linked your GitHub account ${githubUser.login}.\n\n`;
 
                 if (!rolesToAdd.length) {
-                    result += "It doesn't seem like you have any roles to claim. Make sure you used the correct GitHub account\n\nYou can close this tab now.";
+                    result +=
+                        "It doesn't seem like you have any roles to claim. Make sure you used the correct GitHub account\n\nYou can close this tab now.";
                     return res.send(result);
                 }
 
                 try {
                     const newRoles = rolesToAdd.map(role => role.id);
                     await userAsMember.edit({
-                        roles: [
-                            ...newRoles,
-                            ...userAsMember.roles.filter(role => !newRoles.includes(role))
-                        ],
+                        roles: [...newRoles, ...userAsMember.roles.filter(role => !newRoles.includes(role))],
                         reason: `Linked GitHub ${githubUser.login}`
                     });
                 } catch {
@@ -279,40 +274,44 @@ enabled && fastify.register(
                     return res.status(400).send(result);
                 }
 
-                const existingLink = await db.transaction().execute(async t => {
-                    const githubid = String(githubUser.id);
+                const existingLink = await db
+                    .transaction()
+                    .execute(async t => {
+                        const githubid = String(githubUser.id);
 
-                    const existingLink = await t
-                        .selectFrom("linkedgithubs")
-                        .select("discordid")
-                        .where("githubid", "=", githubid)
-                        .where("discordid", "!=", req.query.userId)
-                        .executeTakeFirst();
+                        const existingLink = await t
+                            .selectFrom("linkedgithubs")
+                            .select("discordid")
+                            .where("githubid", "=", githubid)
+                            .where("discordid", "!=", req.query.userId)
+                            .executeTakeFirst();
 
-                    await t.insertInto("linkedgithubs")
-                        .values({
-                            discordid: req.query.userId,
-                            githubid: githubid
-                        })
-                        .onConflict(oc =>
-                            oc
-                                .column("githubid")
-                                .doUpdateSet(eb => ({
+                        await t
+                            .insertInto("linkedgithubs")
+                            .values({
+                                discordid: req.query.userId,
+                                githubid: githubid
+                            })
+                            .onConflict(oc =>
+                                oc.column("githubid").doUpdateSet(eb => ({
                                     discordid: eb.ref("excluded.discordid")
                                 }))
-                        )
-                        .execute();
+                            )
+                            .execute();
 
-                    return existingLink;
-                }).catch(() => null);
+                        return existingLink;
+                    })
+                    .catch(() => null);
 
                 if (existingLink) {
                     const previousMember = await getAsMemberInHomeGuild(existingLink.discordid);
                     if (previousMember) {
-                        silently(previousMember.edit({
-                            roles: previousMember.roles.filter(role => !rolesToAdd.some(r => r.id === role)),
-                            reason: `Linked new Discord account ${req.query.userId} to GitHub ${githubUser.login}`
-                        }));
+                        silently(
+                            previousMember.edit({
+                                roles: previousMember.roles.filter(role => !rolesToAdd.some(r => r.id === role)),
+                                reason: `Linked new Discord account ${req.query.userId} to GitHub ${githubUser.login}`
+                            })
+                        );
                     } else {
                         removeStickyRoles(existingLink.discordid);
                     }
@@ -328,15 +327,14 @@ enabled && fastify.register(
                 } catch {
                     silently(state.message.channel.createMessage({ content: result }));
                 }
-            }
-        );
+            });
 
-        done();
-    },
-    {
-        prefix: "/github"
-    },
-);
+            done();
+        },
+        {
+            prefix: "/github"
+        }
+    );
 
 defineCommand({
     enabled,
@@ -350,8 +348,7 @@ defineCommand({
             return reply("You already have a pending GitHub link prompt. Check in our DMs!");
 
         const member = await getAsMemberInHomeGuild(msg.author.id);
-        if (!member)
-            return reply("You must be in the Equicord server to link your GitHub.");
+        if (!member) return reply("You must be in the Equicord server to link your GitHub.");
 
         const id = randomUUID();
         const oauthLink = `${Config.httpServer.domain}/github/authorize?userId=${msg.author.id}&state=${id}`;
@@ -360,11 +357,9 @@ defineCommand({
             content: `To link your GitHub account, please authorize [here](<${oauthLink}>)\n\nThis link will expire in 5 minutes.`
         });
 
-        if (!sentMessage)
-            return reply("I couldn't send you a DM. Please allow DMs from server members and try again.");
+        if (!sentMessage) return reply("I couldn't send you a DM. Please allow DMs from server members and try again.");
 
-        if (msg.guildID)
-            reply("I've sent you a DM with more info!");
+        if (msg.guildID) reply("I've sent you a DM with more info!");
 
         const timeoutId = setTimeout(() => {
             githubAuthStates.delete(msg.author.id);

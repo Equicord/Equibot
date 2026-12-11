@@ -1,4 +1,3 @@
-
 function contentPrefix(authorId: string) {
     return `From <@${authorId}> (video muted):\n\n`;
 }

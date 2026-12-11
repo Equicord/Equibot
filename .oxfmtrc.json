@@ -1,0 +1,22 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "ignorePatterns": ["assets/support/*.md"],
+    "tabWidth": 4,
+    "semi": true,
+    "svelte": true,
+    "overrides": [
+        {
+            "files": ["**/*.svelte"],
+            "options": { "htmlWhitespaceSensitivity": "ignore" }
+        }
+    ],
+    "printWidth": 120,
+    "trailingComma": "none",
+    "bracketSpacing": true,
+    "arrowParens": "avoid",
+    "useTabs": false,
+    "endOfLine": "lf",
+    "sortImports": true,
+    "sortPackageJson": false,
+    "insertFinalNewline": true
+}

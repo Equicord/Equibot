@@ -1,8 +1,9 @@
+import { CommandStringOption } from "~components";
+
 import { defineCommand } from "~/Commands";
 import { Emoji } from "~/constants";
 import { registerChatInputCommand } from "~/SlashCommands";
 import { toCodeblock } from "~/util/text";
-import { CommandStringOption } from "~components";
 
 function flipCoin(bet?: string) {
     const resultIsHeads = Math.random() < 0.5;
@@ -32,7 +33,7 @@ defineCommand({
     aliases: ["cf", "coin", "flip"],
     execute({ reply }, bet) {
         return reply(flipCoin(bet));
-    },
+    }
 });
 
 registerChatInputCommand(

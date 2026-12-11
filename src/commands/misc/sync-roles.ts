@@ -1,4 +1,5 @@
 import { Member } from "oceanic.js";
+
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { IGNORE_BADGES } from "~/constants";
@@ -77,11 +78,7 @@ defineCommand({
             return reply("Failed to fetch dev/donor data.");
         }
 
-        const allIDs = new Set([
-            ...ids.equicord,
-            ...ids.vencord,
-            ...ids.donors
-        ]);
+        const allIDs = new Set([...ids.equicord, ...ids.vencord, ...ids.donors]);
 
         const sentMessage = await reply(`Starting sync for ${allIDs.size} users...`);
 
@@ -107,5 +104,5 @@ defineCommand({
         return sentMessage.edit({
             content: `Sync complete.\nApplied: ${applied}\nSkipped: ${skipped}\nFailed: ${failed}`
         });
-    },
+    }
 });

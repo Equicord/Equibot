@@ -1,4 +1,5 @@
 import { gitRemote } from "__gitData__";
+
 import { defineCommand } from "~/Commands";
 import { registerChatInputCommand } from "~/SlashCommands";
 
@@ -17,7 +18,7 @@ defineCommand({
 registerChatInputCommand(
     {
         name: "source-code",
-        description: "Get the source code for this bot",
+        description: "Get the source code for this bot"
     },
     {
         async handle(interaction) {

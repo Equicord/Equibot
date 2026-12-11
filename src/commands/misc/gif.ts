@@ -1,17 +1,18 @@
-import { Canvas, createCanvas, Image, ImageData, loadImage } from "@napi-rs/canvas";
 import { readdirSync } from "fs";
 import { readFile } from "fs/promises";
+import { join } from "path";
+import { format } from "util";
+
+import { Canvas, createCanvas, Image, ImageData, loadImage } from "@napi-rs/canvas";
 import { applyPalette, GIFEncoder, quantize } from "gifenc";
 import { decompressFrames, parseGIF } from "gifuct-js";
 import { Member, MessageFlags, User } from "oceanic.js";
-import { join } from "path";
-import { format } from "util";
+import { CommandBooleanOption, CommandStringOption, CommandUserOption } from "~components";
 
 import { defineCommand } from "~/Commands";
 import { ASSET_DIR } from "~/constants";
 import { registerChatInputCommand } from "~/SlashCommands";
 import { resolveUser } from "~/util/resolvers";
-import { CommandBooleanOption, CommandStringOption, CommandUserOption } from "~components";
 
 type TemplateConfig = typeof import("../../../assets/image-gen/gif-templates/hammer/config.json");
 
@@ -33,7 +34,9 @@ async function loadTemplate(name: string) {
         const dir = join(templateDir, name);
 
         const config: TemplateConfig = JSON.parse(await readFile(join(dir, "config.json"), "utf-8"));
-        const frames = await Promise.all(Array.from({ length: config.frames }, (_, i) => loadImage(join(dir, `frame-${i}.png`))));
+        const frames = await Promise.all(
+            Array.from({ length: config.frames }, (_, i) => loadImage(join(dir, `frame-${i}.png`)))
+        );
         template = { config, frames };
         templateCache.set(name, template);
     }
@@ -43,7 +46,7 @@ async function loadTemplate(name: string) {
 
 type AvatarFrameProvider = {
     frames: number;
-    getFrame(index: number): { frame: Image | Canvas, delay: number; };
+    getFrame(index: number): { frame: Image | Canvas; delay: number };
 };
 
 export async function makeGifProvider(buf: ArrayBuffer, isGif: boolean): Promise<AvatarFrameProvider> {
@@ -79,12 +82,7 @@ export async function makeGifProvider(buf: ArrayBuffer, isGif: boolean): Promise
             if (index > 0) {
                 const prevFrame = frames[(index - 1) % frames.length];
                 if (prevFrame.disposalType === 2) {
-                    ctx.clearRect(
-                        prevFrame.dims.left,
-                        prevFrame.dims.top,
-                        prevFrame.dims.width,
-                        prevFrame.dims.height
-                    );
+                    ctx.clearRect(prevFrame.dims.left, prevFrame.dims.top, prevFrame.dims.width, prevFrame.dims.height);
                 } else if (prevFrame.disposalType === 3 && snapshot) {
                     ctx.putImageData(snapshot, 0, 0);
                 }
@@ -146,9 +144,7 @@ defineCommand({
         const user = await resolveUser(userResolvable);
         if (!user) return reply("Unknown user");
 
-        const memberOrUser = msg.guild
-            ? await msg.guild.getMember(user.id).catch(() => user)
-            : user;
+        const memberOrUser = msg.guild ? await msg.guild.getMember(user.id).catch(() => user) : user;
 
         return reply({ files: [await generateGif(templateName, memberOrUser, user.username, reverse)] });
     }
@@ -174,9 +170,10 @@ registerChatInputCommand(
             const templateName = interaction.data.options.getString("template", true);
             const reverse = interaction.data.options.getBoolean("reverse") ?? false;
             const user = interaction.data.options.getUser("user") ?? interaction.user;
-            const memberOrUser = interaction.data.options.getMember("user")
-                ?? (user.id === interaction.user.id ? interaction.member : undefined)
-                ?? user;
+            const memberOrUser =
+                interaction.data.options.getMember("user") ??
+                (user.id === interaction.user.id ? interaction.member : undefined) ??
+                user;
 
             if (!templates.includes(templateName)) {
                 return interaction.reply({
@@ -186,7 +183,9 @@ registerChatInputCommand(
             }
 
             await interaction.defer();
-            await interaction.createFollowup({ files: [await generateGif(templateName, memberOrUser, user.username, reverse)] });
+            await interaction.createFollowup({
+                files: [await generateGif(templateName, memberOrUser, user.username, reverse)]
+            });
         }
     }
 );
@@ -201,7 +200,10 @@ async function generateGif(templateName: string, memberOrUser: User | Member, us
         };
     }
 
-    const { config: { width, height, avatarLocation, delay, filename }, frames } = await loadTemplate(templateName);
+    const {
+        config: { width, height, avatarLocation, delay, filename },
+        frames
+    } = await loadTemplate(templateName);
 
     const gif = GIFEncoder();
     const canvas = createCanvas(width, height);
@@ -209,7 +211,13 @@ async function generateGif(templateName: string, memberOrUser: User | Member, us
 
     function processFrame(img: Image, avatarIdx: number) {
         ctx.drawImage(img, 0, 0, width, height);
-        ctx.drawImage(avatarProvider.getFrame(avatarIdx).frame, avatarLocation.x, avatarLocation.y, avatarLocation.width, avatarLocation.height);
+        ctx.drawImage(
+            avatarProvider.getFrame(avatarIdx).frame,
+            avatarLocation.x,
+            avatarLocation.y,
+            avatarLocation.width,
+            avatarLocation.height
+        );
 
         const { data } = ctx.getImageData(0, 0, width, height);
 

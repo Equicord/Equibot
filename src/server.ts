@@ -1,9 +1,10 @@
-import Fastify from "fastify";
+import { readFile } from "fs/promises";
+import { join } from "path";
 
 import fastifyStatic from "@fastify/static";
 import { gitRemote } from "__gitData__";
-import { readFile } from "fs/promises";
-import { join } from "path";
+import Fastify from "fastify";
+
 import Config from "./config";
 import { PROD } from "./constants";
 import { makeLazy } from "./util/lazy";
@@ -14,7 +15,7 @@ const host = process.env.HTTP_HOST ?? "127.0.0.1";
 export const fastify = Fastify({
     logger: !PROD && {
         transport: {
-            target: "pino-pretty",
+            target: "pino-pretty"
         }
     }
 });
@@ -27,14 +28,12 @@ const getIndex = makeLazy(async () => {
 
 if (enabled) {
     fastify.get("/", async (req, res) => {
-        res
-            .type("text/html")
-            .send(await getIndex());
+        res.type("text/html").send(await getIndex());
     });
 
     fastify.register(fastifyStatic, {
         root: join(__dirname, "..", "public"),
-        prefix: "/public/",
+        prefix: "/public/"
     });
 
     fastify.get("/health", () => ({ ok: true }));

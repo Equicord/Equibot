@@ -1,20 +1,26 @@
+import { CommandStringOption } from "~components";
+
 import { defineCommand } from "~/Commands";
 import { ZWSP } from "~/constants";
 import { registerChatInputCommand } from "~/SlashCommands";
-import { CommandStringOption } from "~components";
 
 let unicodeNameMap: Record<number, string> | undefined;
 
 async function requireMap() {
     if (!unicodeNameMap) {
-        const data = await fetch("https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt")
-            .then(res => res.text());
+        const data = await fetch("https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt").then(res =>
+            res.text()
+        );
 
         unicodeNameMap = Object.fromEntries(
-            data.trim().split("\n").map(line => {
-                const [code, name] = line.split(";");
-                return [parseInt(code, 16), name];
-            }));
+            data
+                .trim()
+                .split("\n")
+                .map(line => {
+                    const [code, name] = line.split(";");
+                    return [parseInt(code, 16), name];
+                })
+        );
     }
 
     return unicodeNameMap;
@@ -41,20 +47,17 @@ defineCommand({
     async execute({ msg, reply }, text) {
         text = text.replaceAll("\n", "") || msg.referencedMessage?.content!;
 
-        if (!text)
-            return reply("Please give me a proper input :(");
+        if (!text) return reply("Please give me a proper input :(");
 
         return reply(await inspectChars(text));
-    },
+    }
 });
 
 registerChatInputCommand(
     {
         name: "chars",
         description: "Inspect the unicode characters in a string",
-        options: [
-            CommandStringOption({ name: "text", description: "The text to inspect", required: true })
-        ]
+        options: [CommandStringOption({ name: "text", description: "The text to inspect", required: true })]
     },
     {
         async handle(interaction) {

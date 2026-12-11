@@ -55,11 +55,14 @@ defineCommand({
                 }
             }
         ).then(
-            () => reply(msg, isPR
-                ? `Now testing [#${prNumber}](<https://github.com/Equicord/Equicord/pull/${prNumber}>)!`
-                : "Now testing!"
-            ),
+            () =>
+                reply(
+                    msg,
+                    isPR
+                        ? `Now testing [#${prNumber}](<https://github.com/Equicord/Equicord/pull/${prNumber}>)!`
+                        : "Now testing!"
+                ),
             err => reply(msg, "### Something went wrong\n" + toCodeblock(String(err.cause ?? err)))
         );
-    },
+    }
 });

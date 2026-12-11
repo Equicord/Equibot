@@ -19,15 +19,14 @@ export const fetchFaq = makeCachedJsonFetch<Faq[]>(EQUICORD_SITE + "/faq.json");
 export function buildFaqEmbed(faq: Faq, invoker: User): EmbedOptions {
     return {
         title: faq.question,
-        description:
-            faq.answer
-                // temporarily replace newlines inside codeblocks with a placeholder, so the second replace
-                // doesn't remove them
-                .replace(/```.+?```/gs, m => m.replaceAll("\n", "%NEWLINE%"))
-                .replace(/(?<!\n)\n(?![\n\-*])/g, "")
-                .replaceAll("%NEWLINE%", "\n"),
+        description: faq.answer
+            // temporarily replace newlines inside codeblocks with a placeholder, so the second replace
+            // doesn't remove them
+            .replace(/```.+?```/gs, m => m.replaceAll("\n", "%NEWLINE%"))
+            .replace(/(?<!\n)\n(?![\n\-*])/g, "")
+            .replaceAll("%NEWLINE%", "\n"),
         color: 0x565656,
-        footer: { text: `Auto-response invoked by ${invoker.tag}` },
+        footer: { text: `Auto-response invoked by ${invoker.tag}` }
     };
 }
 
@@ -49,10 +48,7 @@ defineCommand({
             if (!isNaN(idx)) return faq[idx - 1];
 
             query = query.toLowerCase();
-            return faq.find(f =>
-                f.tags.includes(query) ||
-                f.question.toLowerCase().includes(query)
-            );
+            return faq.find(f => f.tags.includes(query) || f.question.toLowerCase().includes(query));
         });
 
         if (match) {
@@ -62,29 +58,24 @@ defineCommand({
             return createMessage({
                 messageReference: { messageID: msg.referencedMessage?.id ?? msg.id },
                 allowedMentions: { repliedUser: isReply },
-                embeds: [buildFaqEmbed(match, msg.author)],
+                embeds: [buildFaqEmbed(match, msg.author)]
             });
         }
 
-        const paginator = new PaginatorCv2<Faq>(
-            "FAQ Tags",
-            faq,
-            1,
-            async ([data], page) => {
-                return (
-                    <TextDisplay>
-                        {data.answer}
-                        <br />
-                        -# Tags: {data.tags.map(toInlineCode).join(", ")}
-                    </TextDisplay>
-                );
-            }
-        );
+        const paginator = new PaginatorCv2<Faq>("FAQ Tags", faq, 1, async ([data], page) => {
+            return (
+                <TextDisplay>
+                    {data.answer}
+                    <br />
+                    -# Tags: {data.tags.map(toInlineCode).join(", ")}
+                </TextDisplay>
+            );
+        });
         paginator.getTitle = page => faq[page].question;
         paginator.renderTableOfContents = async pageCount => {
             return faq.map((faq, i) => `${i + 1}. ${faq.question}`).join("\n");
         };
 
         await paginator.create(msg);
-    },
+    }
 });

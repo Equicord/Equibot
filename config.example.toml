@@ -19,7 +19,7 @@ support = "1297590739911573585"
 # channels where support commands are allowed. always includes channels.support
 supportAllowedChannels = [
     "1281600060261535825", # bot spam
-    "1263790880528269405", # staff commands
+    "1263790880528269405" # staff commands
 ]
 
 [moderation]
@@ -53,7 +53,7 @@ inviteAllowedGuilds = [
     "1116074561734197270", # dziurwa insane
     "820745488231301210", # ntts
     "603970300668805120", # discord previews
-    "1368145952266911755", # kettu / rain
+    "1368145952266911755" # kettu / rain
 ]
 
 [roles]
@@ -84,7 +84,7 @@ manageableRoles = [
     "1485025948515700837", # snippet dev
     "1486090591161946325", # no snippets
     "1500246752140333126", # no ai
-    "1383924171637129339", # dev talk
+    "1383924171637129339" # dev talk
 ]
 
 [gemini]
@@ -94,10 +94,10 @@ allowedRoles = [
     "1173520023239786538", # team
     "1326406112144265257", # helper
     "1482848361437724826", # voice chat mod
-    "1230693249610547231", # friends
+    "1230693249610547231" # friends
 ]
 bannedRoles = [
-    "1500246752140333126", # no ai
+    "1500246752140333126" # no ai
 ]
 
 [modmail]

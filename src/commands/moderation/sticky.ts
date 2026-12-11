@@ -30,7 +30,7 @@ const OPERATION_ALIASES: Record<string, string> = {
     disable: "off",
     create: "set",
     update: "set",
-    remove: "delete",
+    remove: "delete"
 };
 
 defineCommand({
@@ -53,8 +53,9 @@ defineCommand({
 
         if (op === "list") {
             const mapping = Object.entries(BotState.stickies)
-                .map(([channelId, state]) =>
-                    `${state.enabled ? Emoji.GreenDot : Emoji.RedDot} ${state.delayMs / 1000}s <#${channelId}>: ${state.message}`
+                .map(
+                    ([channelId, state]) =>
+                        `${state.enabled ? Emoji.GreenDot : Emoji.RedDot} ${state.delayMs / 1000}s <#${channelId}>: ${state.message}`
                 )
                 .join("\n\n");
 
@@ -64,7 +65,9 @@ defineCommand({
         let state = BotState.stickies[msg.channelID];
         if (!state) {
             if (op !== "set") {
-                return reply(`No sticky found. Use ${toCodeblock(`${prefix}${commandName} set [message]`)} to create one`);
+                return reply(
+                    `No sticky found. Use ${toCodeblock(`${prefix}${commandName} set [message]`)} to create one`
+                );
             }
 
             state = BotState.stickies[msg.channelID] = {

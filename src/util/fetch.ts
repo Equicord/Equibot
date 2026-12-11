@@ -12,7 +12,12 @@ type Url = string | URL;
 export class FetchError extends Error {
     name = this.constructor.name;
 
-    constructor(message: string, public readonly cause: string | null, public readonly code: number, public readonly response: Response) {
+    constructor(
+        message: string,
+        public readonly cause: string | null,
+        public readonly code: number,
+        public readonly response: Response
+    ) {
         super(message);
     }
 }
@@ -24,7 +29,7 @@ export class FetchError extends Error {
 export async function doFetch(
     url: Url,
     init?: RequestInit,
-    options: { retryCount?: number, retryDelayMs?: number; } = {}
+    options: { retryCount?: number; retryDelayMs?: number } = {}
 ): Promise<Response> {
     const { retryCount = 3, retryDelayMs = 1000 } = options;
 
@@ -39,17 +44,41 @@ export async function doFetch(
         }
     }
 
-    if (res.ok)
-        return res;
+    if (res.ok) return res;
 
     let message = `${init?.method ?? "GET"} ${url}: ${res.status} ${res.statusText}`;
     let cause: string | null = null;
     try {
         cause = await res.text();
         message += `\n${cause.slice(0, 500)}`;
-    } catch { }
+    } catch {}
 
     throw new FetchError(message, cause, res.status, res);
+}
+
+export async function readLimitedText(res: Response, maxBytes: number): Promise<string | null> {
+    const contentLength = Number(res.headers.get("content-length"));
+    if (contentLength > maxBytes) {
+        await res.body?.cancel();
+        return null;
+    }
+    return res.body ? readLimitedStream(res.body, maxBytes) : "";
+}
+
+export async function readLimitedStream(body: AsyncIterable<Uint8Array>, maxBytes: number): Promise<string | null> {
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+
+    for await (const chunk of body) {
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+            return null;
+        }
+
+        chunks.push(chunk);
+    }
+
+    return Buffer.concat(chunks).toString("utf8");
 }
 
 export async function fetchBuffer(url: Url, init?: RequestInit) {
@@ -71,10 +100,7 @@ export async function downloadToFile(url: Url, path: string, init?: RequestInit)
 }
 
 export function makeCachedJsonFetch<T>(url: string, ttl = 5 * Millis.MINUTE) {
-    return ttlLazy(
-        () => doFetch(url).then(res => res.json() as Promise<T>),
-        ttl
-    );
+    return ttlLazy(() => doFetch(url).then(res => res.json() as Promise<T>), ttl);
 }
 
 export async function fetchJsons(urls: string[]) {

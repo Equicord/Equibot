@@ -1,9 +1,19 @@
 import { ButtonStyles, Member, SeparatorSpacingSize, User } from "oceanic.js";
-import { Colors } from "~/constants";
+import {
+    ActionRow,
+    Button,
+    ComponentMessage,
+    ComponentMessageProps,
+    Container,
+    Section,
+    Separator,
+    TextDisplay,
+    Thumbnail
+} from "~components";
 
+import { Colors } from "~/constants";
 import { getHighestRole, ID_REGEX } from "~/util/discord";
 import { logModerationAction } from "~/util/logAction";
-import { ActionRow, Button, ComponentMessage, ComponentMessageProps, Container, Section, Separator, TextDisplay, Thumbnail } from "~components";
 
 export function hasHigherRoleThan(roleId: string, member: Member) {
     const g = member.guild;
@@ -34,33 +44,39 @@ export function parseUserIdsAndReason(args: string[], defaultReason: string = "N
     return { ids, reason, hasCustomReason };
 }
 
-export async function logUserRestriction(data: {
-    title: string;
-    user?: User;
-    id: string;
-    reason: string;
-    moderator: User;
-    jumpLink: string | null;
-    color?: ModerationColor;
-    expires?: Date;
-    extraContext?: any;
-    messageProps?: Omit<ComponentMessageProps, "children">;
-}, logger = logModerationAction) {
+export async function logUserRestriction(
+    data: {
+        title: string;
+        user?: User;
+        id: string;
+        reason: string;
+        moderator: User;
+        jumpLink: string | null;
+        color?: ModerationColor;
+        expires?: Date;
+        extraContext?: any;
+        messageProps?: Omit<ComponentMessageProps, "children">;
+    },
+    logger = logModerationAction
+) {
     const { title, user, id, reason, moderator, jumpLink, color, expires, extraContext, messageProps } = data;
 
     logger(
         <ComponentMessage {...messageProps}>
             <Container accentColor={color}>
-                {user
-                    ? (
-                        <Section accessory={<Thumbnail url={user.avatarURL(undefined, 128)} />}>
-                            <TextDisplay>## {title}</TextDisplay>
-                            <TextDisplay>**{user.tag}**</TextDisplay>
-                            <TextDisplay>-# {`<@${id}>`} - {id}</TextDisplay>
-                        </Section>
-                    )
-                    : <TextDisplay>## {title} {`<@${id}>`}</TextDisplay>
-                }
+                {user ? (
+                    <Section accessory={<Thumbnail url={user.avatarURL(undefined, 128)} />}>
+                        <TextDisplay>## {title}</TextDisplay>
+                        <TextDisplay>**{user.tag}**</TextDisplay>
+                        <TextDisplay>
+                            -# {`<@${id}>`} - {id}
+                        </TextDisplay>
+                    </Section>
+                ) : (
+                    <TextDisplay>
+                        ## {title} {`<@${id}>`}
+                    </TextDisplay>
+                )}
 
                 <TextDisplay>**Reason**</TextDisplay>
                 <TextDisplay>{reason}</TextDisplay>
@@ -71,11 +87,13 @@ export async function logUserRestriction(data: {
                 {expires && <TextDisplay>**Expires:** {`<t:${Math.floor(expires.getTime() / 1000)}:R>`}</TextDisplay>}
                 <TextDisplay>-# by {moderator.tag}</TextDisplay>
 
-                {!!jumpLink &&
+                {!!jumpLink && (
                     <ActionRow>
-                        <Button style={ButtonStyles.LINK} url={jumpLink}>Jump to context</Button>
+                        <Button style={ButtonStyles.LINK} url={jumpLink}>
+                            Jump to context
+                        </Button>
                     </ActionRow>
-                }
+                )}
             </Container>
         </ComponentMessage>
     );

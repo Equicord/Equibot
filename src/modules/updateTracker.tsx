@@ -1,15 +1,16 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import fs from "fs";
-import { ButtonStyles, MessageFlags, SeparatorSpacingSize } from "oceanic.js";
 import { join } from "path";
-import { Vaius } from "~/Vaius";
+
+import { ButtonStyles, MessageFlags, SeparatorSpacingSize } from "oceanic.js";
+import { ActionRow, Button, Container, Section, Separator, TextDisplay, Thumbnail } from "~components";
+
 import Config from "~/config";
 import { DATA_DIR, Millis } from "~/constants";
 import { fastify } from "~/server";
 import { toTitle } from "~/util/text";
 import { sleep } from "~/util/time";
-
-import { ActionRow, Button, Container, Section, Separator, TextDisplay, Thumbnail } from "~components";
+import { Vaius } from "~/Vaius";
 
 type ReleaseType = "stable" | "beta" | "alpha";
 type PhoenixChannel = "stable" | "ptb" | "canary" | "development";
@@ -55,7 +56,9 @@ interface PhoenixRelease {
     url: string;
 }
 
-type PhoenixIndex = Partial<Record<PhoenixChannel, Partial<Record<PhoenixPlatform, Partial<Record<PhoenixArch, PhoenixRelease | null>>>>>>;
+type PhoenixIndex = Partial<
+    Record<PhoenixChannel, Partial<Record<PhoenixPlatform, Partial<Record<PhoenixArch, PhoenixRelease | null>>>>>
+>;
 
 interface TrackerIndex {
     android: { latest: Record<ReleaseType, AndroidRelease | null> };
@@ -69,10 +72,23 @@ interface TrackerIndex {
 type TrackerEvent =
     | { type: "android"; channel: ReleaseType; release: AndroidRelease; previousVersionCode: number | null }
     | { type: "appstore"; release: AppStoreRelease; previousVersion: string | null }
-    | { type: "testflight"; release: TestFlightRelease; previousBuild: string | null; program: TestFlightProgram | null }
-    | { type: "phoenix"; channel: PhoenixChannel; platform: PhoenixPlatform; arch: PhoenixArch; release: PhoenixRelease; previousVersion: string | null };
+    | {
+          type: "testflight";
+          release: TestFlightRelease;
+          previousBuild: string | null;
+          program: TestFlightProgram | null;
+      }
+    | {
+          type: "phoenix";
+          channel: PhoenixChannel;
+          platform: PhoenixPlatform;
+          arch: PhoenixArch;
+          release: PhoenixRelease;
+          previousVersion: string | null;
+      };
 
-const { enabled, android, appstore, testflight, phoenix, phoenixChannelId, api, webhookSecret, logChannelId } = Config.updateTracker;
+const { enabled, android, appstore, testflight, phoenix, phoenixChannelId, api, webhookSecret, logChannelId } =
+    Config.updateTracker;
 
 const TRACKER_API = api.replace(/\/+$/, "");
 const TRACKER_BASE = `${TRACKER_API}/android/download`;
@@ -86,8 +102,10 @@ const GOOGLE_PLAY_URL = `https://play.google.com/store/apps/details?id=${DISCORD
 const APP_STORE_URL = "https://apps.apple.com/app/discord/id985746746";
 
 const TESTFLIGHT_URL = "https://testflight.apple.com/join/gdE4pRzI";
-const HOW_TO_JOIN_URL_ALPHA = "https://support.discord.com/hc/en-us/articles/360035675191-Discord-Testing-Clients#h_01HT0CCGC6NZYJ4C7D6G0BAPAD";
-const HOW_TO_JOIN_URL_TF = "https://support.discord.com/hc/en-us/articles/360035675191-Discord-Testing-Clients#h_01JZ8MGFQXGKTZ04NYM5415AGT";
+const HOW_TO_JOIN_URL_ALPHA =
+    "https://support.discord.com/hc/en-us/articles/360035675191-Discord-Testing-Clients#h_01HT0CCGC6NZYJ4C7D6G0BAPAD";
+const HOW_TO_JOIN_URL_TF =
+    "https://support.discord.com/hc/en-us/articles/360035675191-Discord-Testing-Clients#h_01JZ8MGFQXGKTZ04NYM5415AGT";
 
 const TESTFLIGHT_STATUS_LABELS: Record<TestFlightStatus, string> = {
     open: "Open",
@@ -95,17 +113,22 @@ const TESTFLIGHT_STATUS_LABELS: Record<TestFlightStatus, string> = {
     closed: "Closed",
     unknown: "Unknown",
     notfound: "Missing",
-    ratelimited: "Rate Limited",
+    ratelimited: "Rate Limited"
 };
 
-const ANDROID_COLORS: Record<ReleaseType, number> = { stable: 0x675AF5, beta: 0xEE850B, alpha: 0xFEF40C };
+const ANDROID_COLORS: Record<ReleaseType, number> = { stable: 0x675af5, beta: 0xee850b, alpha: 0xfef40c };
 
-const PHOENIX_CHANNELS: Record<PhoenixChannel, string> = { stable: "Stable", ptb: "PTB", canary: "Canary", development: "Development" };
+const PHOENIX_CHANNELS: Record<PhoenixChannel, string> = {
+    stable: "Stable",
+    ptb: "PTB",
+    canary: "Canary",
+    development: "Development"
+};
 
 const PHOENIX_PLATFORMS: Record<PhoenixPlatform, { name: string; icon: string; color: number }> = {
-    win: { name: "Windows", icon: "windows.png", color: 0x00ADEF },
-    osx: { name: "macOS", icon: "apple.png", color: 0xB3B3B3 },
-    linux: { name: "Linux", icon: "tux.png", color: 0xF0B51C },
+    win: { name: "Windows", icon: "windows.png", color: 0x00adef },
+    osx: { name: "macOS", icon: "apple.png", color: 0xb3b3b3 },
+    linux: { name: "Linux", icon: "tux.png", color: 0xf0b51c }
 };
 
 function readVersion(file: string): number {
@@ -129,7 +152,7 @@ async function postUpdateMessage(channelIds: string[], components: any[], tag: s
         try {
             const message = await Vaius.rest.channels.createMessage(channelId, {
                 flags: MessageFlags.IS_COMPONENTS_V2,
-                components,
+                components
             });
             await Vaius.rest.channels.crosspostMessage(channelId, message.id);
         } catch (err) {
@@ -161,7 +184,11 @@ function formatReleaseName(versionCode: number, releaseType: ReleaseType): strin
     return `**${versionStr} ${toTitle(releaseType)}** · \`${versionCode}\``;
 }
 
-export function checkAndroid(bypass = false, extraChannelId?: string, latest?: Partial<Record<ReleaseType, AndroidRelease | null>>): Promise<void> {
+export function checkAndroid(
+    bypass = false,
+    extraChannelId?: string,
+    latest?: Partial<Record<ReleaseType, AndroidRelease | null>>
+): Promise<void> {
     return serialized(async () => {
         if (!latest) {
             try {
@@ -190,33 +217,64 @@ export function checkAndroid(bypass = false, extraChannelId?: string, latest?: P
             const links = (splits: [string, string][]) =>
                 splits.map(([label, split]) => `[${label}](${trackerUrl(versionCode, split)})`).join(" · ");
 
-            const components = <>
-                <Container accentColor={accentColor}>
-                    <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/googleplay.png`} />}>
-                        <TextDisplay>### New Android Release</TextDisplay>
-                        <TextDisplay>{`${name}\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
-                        <TextDisplay>{[
-                            `**Size:** ${fileSizeBytes === null ? "?" : `${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`}`,
-                            // API 33+ maps to Android (sdk - 20); Discord hasn't targeted anything older in years
-                            `**Targets:** ${sdk === null ? "?" : sdk >= 33 ? `Android ${sdk - 20}` : `API ${sdk}`}`,
-                        ].join("\n")}</TextDisplay>
-                    </Section>
-                    {notes && <Separator spacing={SeparatorSpacingSize.SMALL} />}
-                    {notes && <TextDisplay>{"**What's New**\n" + (notes.length > 600 ? notes.slice(0, 600).trimEnd() + "…" : notes).split("\n").map(l => `> ${l.trim()}`).join("\n")}</TextDisplay>}
-                    <Separator spacing={SeparatorSpacingSize.SMALL} />
-                    <TextDisplay>{[
-                        "**Downloads**",
-                        `**Core:** ${links([["base.apk", "base"]])}`,
-                        `**Architecture:** ${links([["arm64_v8a", "config.arm64_v8a"], ["armeabi_v7a", "config.armeabi_v7a"], ["x86_64", "config.x86_64"], ["x86", "config.x86"]])}`,
-                        `**Density:** ${links([["hdpi", "config.hdpi"], ["xxhdpi", "config.xxhdpi"]])}`,
-                        `**Language:** ${links([["English", "config.en"], ["German", "config.de"]])}`,
-                    ].join("\n")}</TextDisplay>
-                </Container>
-                <ActionRow>
-                    <Button style={ButtonStyles.LINK} url={GOOGLE_PLAY_URL}>Google Play Store</Button>
-                    {["alpha", "beta"].includes(releaseType) && <Button style={ButtonStyles.LINK} url={HOW_TO_JOIN_URL_ALPHA}>How to Join</Button>}
-                </ActionRow>
-            </>;
+            const components = (
+                <>
+                    <Container accentColor={accentColor}>
+                        <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/googleplay.png`} />}>
+                            <TextDisplay>### New Android Release</TextDisplay>
+                            <TextDisplay>{`${name}\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
+                            <TextDisplay>
+                                {[
+                                    `**Size:** ${fileSizeBytes === null ? "?" : `${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`}`,
+                                    // API 33+ maps to Android (sdk - 20); Discord hasn't targeted anything older in years
+                                    `**Targets:** ${sdk === null ? "?" : sdk >= 33 ? `Android ${sdk - 20}` : `API ${sdk}`}`
+                                ].join("\n")}
+                            </TextDisplay>
+                        </Section>
+                        {notes && <Separator spacing={SeparatorSpacingSize.SMALL} />}
+                        {notes && (
+                            <TextDisplay>
+                                {"**What's New**\n" +
+                                    (notes.length > 600 ? notes.slice(0, 600).trimEnd() + "…" : notes)
+                                        .split("\n")
+                                        .map(l => `> ${l.trim()}`)
+                                        .join("\n")}
+                            </TextDisplay>
+                        )}
+                        <Separator spacing={SeparatorSpacingSize.SMALL} />
+                        <TextDisplay>
+                            {[
+                                "**Downloads**",
+                                `**Core:** ${links([["base.apk", "base"]])}`,
+                                `**Architecture:** ${links([
+                                    ["arm64_v8a", "config.arm64_v8a"],
+                                    ["armeabi_v7a", "config.armeabi_v7a"],
+                                    ["x86_64", "config.x86_64"],
+                                    ["x86", "config.x86"]
+                                ])}`,
+                                `**Density:** ${links([
+                                    ["hdpi", "config.hdpi"],
+                                    ["xxhdpi", "config.xxhdpi"]
+                                ])}`,
+                                `**Language:** ${links([
+                                    ["English", "config.en"],
+                                    ["German", "config.de"]
+                                ])}`
+                            ].join("\n")}
+                        </TextDisplay>
+                    </Container>
+                    <ActionRow>
+                        <Button style={ButtonStyles.LINK} url={GOOGLE_PLAY_URL}>
+                            Google Play Store
+                        </Button>
+                        {["alpha", "beta"].includes(releaseType) && (
+                            <Button style={ButtonStyles.LINK} url={HOW_TO_JOIN_URL_ALPHA}>
+                                How to Join
+                            </Button>
+                        )}
+                    </ActionRow>
+                </>
+            );
 
             await postUpdateMessage(channelIds, components as any, `Android ${releaseType}`);
             fs.writeFileSync(versionFile, versionCode.toString(), "utf-8");
@@ -224,7 +282,11 @@ export function checkAndroid(bypass = false, extraChannelId?: string, latest?: P
     });
 }
 
-export function checkAppStore(bypass = false, extraChannelId?: string, release?: AppStoreRelease | null): Promise<void> {
+export function checkAppStore(
+    bypass = false,
+    extraChannelId?: string,
+    release?: AppStoreRelease | null
+): Promise<void> {
     return serialized(async () => {
         const versionFile = join(DATA_DIR, "./discord_version.ios.txt");
 
@@ -246,31 +308,52 @@ export function checkAppStore(bypass = false, extraChannelId?: string, release?:
         const { fileSizeBytes, releasedAt } = release;
         const notes = release.releaseNotes?.trim();
 
-        const components = <>
-            <Container accentColor={0x007AFF}>
-                <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/appstore.png`} />}>
-                    <TextDisplay>### New App Store Release</TextDisplay>
-                    <TextDisplay>{`**${version}**\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
-                    <TextDisplay>{[
-                        `**Size:** ${fileSizeBytes === null ? "?" : `${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`}`,
-                        `**Requires:** iOS ${release.minimumOsVersion ?? "?"}+`,
-                        releasedAt && `**Released:** <t:${Math.floor(Date.parse(releasedAt) / 1000)}:f>`,
-                    ].filter(Boolean).join("\n")}</TextDisplay>
-                </Section>
-                {notes && <Separator spacing={SeparatorSpacingSize.SMALL} />}
-                {notes && <TextDisplay>{"**What's New**\n" + (notes.length > 600 ? notes.slice(0, 600).trimEnd() + "…" : notes).split("\n").map(l => `> ${l.trim()}`).join("\n")}</TextDisplay>}
-            </Container>
-            <ActionRow>
-                <Button style={ButtonStyles.LINK} url={APP_STORE_URL}>View on App Store</Button>
-            </ActionRow>
-        </>;
+        const components = (
+            <>
+                <Container accentColor={0x007aff}>
+                    <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/appstore.png`} />}>
+                        <TextDisplay>### New App Store Release</TextDisplay>
+                        <TextDisplay>{`**${version}**\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
+                        <TextDisplay>
+                            {[
+                                `**Size:** ${fileSizeBytes === null ? "?" : `${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`}`,
+                                `**Requires:** iOS ${release.minimumOsVersion ?? "?"}+`,
+                                releasedAt && `**Released:** <t:${Math.floor(Date.parse(releasedAt) / 1000)}:f>`
+                            ]
+                                .filter(Boolean)
+                                .join("\n")}
+                        </TextDisplay>
+                    </Section>
+                    {notes && <Separator spacing={SeparatorSpacingSize.SMALL} />}
+                    {notes && (
+                        <TextDisplay>
+                            {"**What's New**\n" +
+                                (notes.length > 600 ? notes.slice(0, 600).trimEnd() + "…" : notes)
+                                    .split("\n")
+                                    .map(l => `> ${l.trim()}`)
+                                    .join("\n")}
+                        </TextDisplay>
+                    )}
+                </Container>
+                <ActionRow>
+                    <Button style={ButtonStyles.LINK} url={APP_STORE_URL}>
+                        View on App Store
+                    </Button>
+                </ActionRow>
+            </>
+        );
 
         await postUpdateMessage(resolveChannelIds(extraChannelId), components as any, "AppStore");
         fs.writeFileSync(versionFile, versionCode.toString(), "utf-8");
     });
 }
 
-export function checkTestFlight(bypass = false, extraChannelId?: string, release?: TestFlightRelease | null, program?: TestFlightProgram | null): Promise<void> {
+export function checkTestFlight(
+    bypass = false,
+    extraChannelId?: string,
+    release?: TestFlightRelease | null,
+    program?: TestFlightProgram | null
+): Promise<void> {
     return serialized(async () => {
         const versionFile = join(DATA_DIR, "./discord_version.testflight.txt");
 
@@ -294,32 +377,53 @@ export function checkTestFlight(bypass = false, extraChannelId?: string, release
         const { fileSizeBytes, releasedAt, expiresAt } = release;
 
         // whatsNew is CI output: a disclaimer line followed by "Key: value" lines
-        const lines = release.whatsNew?.split("\n").map(l => l.trim()).filter(Boolean) ?? [];
-        const info = lines.length > 0 && ["**Build Info**", ...lines.map(line => {
-            const match = line.match(/^([\w ]+):\s*(.+)$/);
-            return match ? `**${match[1]}:** \`${match[2]}\`` : `-# ${line}`;
-        })].join("\n");
+        const lines =
+            release.whatsNew
+                ?.split("\n")
+                .map(l => l.trim())
+                .filter(Boolean) ?? [];
+        const info =
+            lines.length > 0 &&
+            [
+                "**Build Info**",
+                ...lines.map(line => {
+                    const match = line.match(/^([\w ]+):\s*(.+)$/);
+                    return match ? `**${match[1]}:** \`${match[2]}\`` : `-# ${line}`;
+                })
+            ].join("\n");
 
-        const components = <>
-            <Container accentColor={0xFF6B35}>
-                <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/testflight.png`} />}>
-                    <TextDisplay>### New TestFlight Release</TextDisplay>
-                    <TextDisplay>{`**${release.version}** · Build \`${release.build}\`\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
-                    <TextDisplay>{[
-                        `**Status:** ${TESTFLIGHT_STATUS_LABELS[status] ?? TESTFLIGHT_STATUS_LABELS.unknown}`,
-                        `**Size:** ${fileSizeBytes === null ? "?" : `${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`}`,
-                        releasedAt && `**Released:** <t:${Math.floor(Date.parse(releasedAt) / 1000)}:f>`,
-                        expiresAt && `**Expires:** <t:${Math.floor(Date.parse(expiresAt) / 1000)}:R>`,
-                    ].filter(Boolean).join("\n")}</TextDisplay>
-                </Section>
-                {info && <Separator spacing={SeparatorSpacingSize.SMALL} />}
-                {info && <TextDisplay>{info}</TextDisplay>}
-            </Container>
-            <ActionRow>
-                {status === "open" && <Button style={ButtonStyles.LINK} url={program?.joinUrl ?? TESTFLIGHT_URL}>Join TestFlight</Button>}
-                <Button style={ButtonStyles.LINK} url={HOW_TO_JOIN_URL_TF}>How to Join</Button>
-            </ActionRow>
-        </>;
+        const components = (
+            <>
+                <Container accentColor={0xff6b35}>
+                    <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/testflight.png`} />}>
+                        <TextDisplay>### New TestFlight Release</TextDisplay>
+                        <TextDisplay>{`**${release.version}** · Build \`${release.build}\`\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
+                        <TextDisplay>
+                            {[
+                                `**Status:** ${TESTFLIGHT_STATUS_LABELS[status] ?? TESTFLIGHT_STATUS_LABELS.unknown}`,
+                                `**Size:** ${fileSizeBytes === null ? "?" : `${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`}`,
+                                releasedAt && `**Released:** <t:${Math.floor(Date.parse(releasedAt) / 1000)}:f>`,
+                                expiresAt && `**Expires:** <t:${Math.floor(Date.parse(expiresAt) / 1000)}:R>`
+                            ]
+                                .filter(Boolean)
+                                .join("\n")}
+                        </TextDisplay>
+                    </Section>
+                    {info && <Separator spacing={SeparatorSpacingSize.SMALL} />}
+                    {info && <TextDisplay>{info}</TextDisplay>}
+                </Container>
+                <ActionRow>
+                    {status === "open" && (
+                        <Button style={ButtonStyles.LINK} url={program?.joinUrl ?? TESTFLIGHT_URL}>
+                            Join TestFlight
+                        </Button>
+                    )}
+                    <Button style={ButtonStyles.LINK} url={HOW_TO_JOIN_URL_TF}>
+                        How to Join
+                    </Button>
+                </ActionRow>
+            </>
+        );
 
         await postUpdateMessage(resolveChannelIds(extraChannelId), components as any, "TestFlight");
         fs.writeFileSync(versionFile, versionCode.toString(), "utf-8");
@@ -328,8 +432,14 @@ export function checkTestFlight(bypass = false, extraChannelId?: string, release
 
 export function checkPhoenix(releases: PhoenixIndex): Promise<void> {
     return serialized(async () => {
-        for (const [channel, platforms] of Object.entries(releases) as [PhoenixChannel, PhoenixIndex[PhoenixChannel]][]) {
-            for (const [platform, arches] of Object.entries(platforms ?? {}) as [PhoenixPlatform, Partial<Record<PhoenixArch, PhoenixRelease | null>>][]) {
+        for (const [channel, platforms] of Object.entries(releases) as [
+            PhoenixChannel,
+            PhoenixIndex[PhoenixChannel]
+        ][]) {
+            for (const [platform, arches] of Object.entries(platforms ?? {}) as [
+                PhoenixPlatform,
+                Partial<Record<PhoenixArch, PhoenixRelease | null>>
+            ][]) {
                 for (const [arch, release] of Object.entries(arches ?? {}) as [PhoenixArch, PhoenixRelease | null][]) {
                     if (!release) continue;
 
@@ -339,20 +449,28 @@ export function checkPhoenix(releases: PhoenixIndex): Promise<void> {
 
                     const { name, icon, color } = PHOENIX_PLATFORMS[platform];
 
-                    const components = <>
-                        <Container accentColor={color}>
-                            <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/${icon}`} />}>
-                                <TextDisplay>{`### New Phoenix ${PHOENIX_CHANNELS[channel]} Release`}</TextDisplay>
-                                <TextDisplay>{`**${release.version}** · ${name} ${arch}\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
-                                {previous && <TextDisplay>{`**Previous:** ${previous}`}</TextDisplay>}
-                            </Section>
-                        </Container>
-                        <ActionRow>
-                            <Button style={ButtonStyles.LINK} url={release.url}>Download</Button>
-                        </ActionRow>
-                    </>;
+                    const components = (
+                        <>
+                            <Container accentColor={color}>
+                                <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/${icon}`} />}>
+                                    <TextDisplay>{`### New Phoenix ${PHOENIX_CHANNELS[channel]} Release`}</TextDisplay>
+                                    <TextDisplay>{`**${release.version}** · ${name} ${arch}\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
+                                    {previous && <TextDisplay>{`**Previous:** ${previous}`}</TextDisplay>}
+                                </Section>
+                            </Container>
+                            <ActionRow>
+                                <Button style={ButtonStyles.LINK} url={release.url}>
+                                    Download
+                                </Button>
+                            </ActionRow>
+                        </>
+                    );
 
-                    await postUpdateMessage([phoenixChannelId], components as any, `Phoenix ${channel} ${platform} ${arch}`);
+                    await postUpdateMessage(
+                        [phoenixChannelId],
+                        components as any,
+                        `Phoenix ${channel} ${platform} ${arch}`
+                    );
                     fs.writeFileSync(versionFile, release.version, "utf-8");
                 }
             }
@@ -361,7 +479,8 @@ export function checkPhoenix(releases: PhoenixIndex): Promise<void> {
 }
 
 function isTrackerEvent(value: any): value is TrackerEvent {
-    if (typeof value !== "object" || value === null || typeof value.release !== "object" || value.release === null) return false;
+    if (typeof value !== "object" || value === null || typeof value.release !== "object" || value.release === null)
+        return false;
     switch (value.type) {
         case "android":
             return ["stable", "beta", "alpha"].includes(value.channel) && typeof value.release.versionCode === "number";
@@ -370,7 +489,13 @@ function isTrackerEvent(value: any): value is TrackerEvent {
         case "testflight":
             return typeof value.release.version === "string" && typeof value.release.build === "string";
         case "phoenix":
-            return value.channel in PHOENIX_CHANNELS && value.platform in PHOENIX_PLATFORMS && ["x64", "arm64"].includes(value.arch) && typeof value.release.version === "string" && typeof value.release.url === "string";
+            return (
+                value.channel in PHOENIX_CHANNELS &&
+                value.platform in PHOENIX_PLATFORMS &&
+                ["x64", "arm64"].includes(value.arch) &&
+                typeof value.release.version === "string" &&
+                typeof value.release.url === "string"
+            );
         default:
             return false;
     }
@@ -394,40 +519,43 @@ async function handleTrackerEvent(event: TrackerEvent): Promise<void> {
 }
 
 if (enabled && webhookSecret) {
-    fastify.register(async fastify => {
-        fastify.addContentTypeParser("application/json", { parseAs: "buffer" }, (req, body, done) => {
-            done(null, body);
-        });
+    fastify.register(
+        async fastify => {
+            fastify.addContentTypeParser("application/json", { parseAs: "buffer" }, (req, body, done) => {
+                done(null, body);
+            });
 
-        fastify.post("/webhook", async (req, res) => {
-            const body = req.body as Buffer;
-            const signature = String(req.headers["x-signature"] ?? "").replace("sha256=", "");
+            fastify.post("/webhook", async (req, res) => {
+                const body = req.body as Buffer;
+                const signature = String(req.headers["x-signature"] ?? "").replace("sha256=", "");
 
-            const expected = createHmac("sha256", webhookSecret).update(body).digest();
-            const given = Buffer.from(signature, "hex");
-            if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
-                res.status(401).send("Invalid X-Signature");
-                return;
-            }
+                const expected = createHmac("sha256", webhookSecret).update(body).digest();
+                const given = Buffer.from(signature, "hex");
+                if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+                    res.status(401).send("Invalid X-Signature");
+                    return;
+                }
 
-            let event: unknown;
-            try {
-                event = JSON.parse(body.toString("utf-8"))?.event;
-            } catch {
-                res.status(400).send("Invalid JSON");
-                return;
-            }
-            if (!isTrackerEvent(event)) {
-                res.status(400).send("Unknown event");
-                return;
-            }
+                let event: unknown;
+                try {
+                    event = JSON.parse(body.toString("utf-8"))?.event;
+                } catch {
+                    res.status(400).send("Invalid JSON");
+                    return;
+                }
+                if (!isTrackerEvent(event)) {
+                    res.status(400).send("Unknown event");
+                    return;
+                }
 
-            await handleTrackerEvent(event);
-            res.status(200).send();
-        });
-    }, {
-        prefix: "/update-tracker"
-    });
+                await handleTrackerEvent(event);
+                res.status(200).send();
+            });
+        },
+        {
+            prefix: "/update-tracker"
+        }
+    );
 }
 
 export function initUpdateTracker(): void {
@@ -443,7 +571,8 @@ export function initUpdateTracker(): void {
                 const index = await fetchTrackerIndex();
                 if (android) await checkAndroid(false, undefined, index.android.latest);
                 if (appstore) await checkAppStore(false, undefined, index.ios.latest.appstore);
-                if (testflight) await checkTestFlight(false, undefined, index.ios.latest.testflight, index.ios.testflight);
+                if (testflight)
+                    await checkTestFlight(false, undefined, index.ios.latest.testflight, index.ios.testflight);
                 if (phoenix) await checkPhoenix(index.desktop.phoenix);
             } catch (err) {
                 console.error("[UpdateTracker] Failed to fetch tracker index:", err);

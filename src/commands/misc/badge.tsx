@@ -1,19 +1,26 @@
 import { createHash } from "crypto";
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
+
 import { ApplicationCommandOptionTypes, MessageFlags } from "oceanic.js";
-
-import { ZWSP } from "~/constants";
-import { ChatInputCommandOptions, CommandInteractionHandler, registerChatInputCommand } from "~/SlashCommands";
-import { run } from "~/util/functions";
-
 import sharp from "sharp";
+import {
+    CommandAttachmentOption,
+    CommandBooleanOption,
+    CommandIntegerOption,
+    CommandStringOption,
+    CommandUserOption
+} from "~components";
+
 import Config from "~/config";
+import { ZWSP } from "~/constants";
 import { OwnerId } from "~/owner";
+import { ChatInputCommandOptions, CommandInteractionHandler, registerChatInputCommand } from "~/SlashCommands";
 import { atomicWriteFileSync } from "~/util/atomicWriteFile";
 import { getHomeGuild } from "~/util/discord";
+import { run } from "~/util/functions";
 import { lookupKlipyURL, lookupTenorURL } from "~/util/gifs";
 import { logBadgeAction } from "~/util/logAction";
-import { CommandAttachmentOption, CommandBooleanOption, CommandIntegerOption, CommandStringOption, CommandUserOption } from "~components";
+
 import { PROD } from "../../constants";
 import { doFetch } from "../../util/fetch";
 
@@ -59,7 +66,7 @@ async function optimizeImage(imgData: Buffer) {
     const resizeOptions = {
         fit: "cover",
         position: "centre",
-        kernel: "lanczos3",
+        kernel: "lanczos3"
     } as const;
 
     const webpOptions = {
@@ -71,17 +78,9 @@ async function optimizeImage(imgData: Buffer) {
     } as const;
 
     const [res, res2x] = await Promise.all([
-        img.clone()
-            .resize(size, size, resizeOptions)
-            .webp(webpOptions)
-            .toBuffer(),
+        img.clone().resize(size, size, resizeOptions).webp(webpOptions).toBuffer(),
         // Never upscale, and don't create a 2x variant for images that are already 128px or smaller
-        originalSize < 128
-            ? undefined
-            : img.clone()
-                .resize(size2x, size2x, resizeOptions)
-                .webp(webpOptions)
-                .toBuffer()
+        originalSize < 128 ? undefined : img.clone().resize(size2x, size2x, resizeOptions).webp(webpOptions).toBuffer()
     ]);
 
     // never let an empty result replace the original image
@@ -124,8 +123,7 @@ const handler: CommandInteractionHandler = {
         const [subCommand] = i.data.options.getSubCommand(true);
 
         if (i.user.id !== OwnerId) {
-            if (!i.member?.roles.includes(Config.roles.mod))
-                return;
+            if (!i.member?.roles.includes(Config.roles.mod)) return;
         }
 
         const { data } = i;
@@ -309,7 +307,7 @@ const handler: CommandInteractionHandler = {
                 const contents = readFileSync(`${badgesForUser(user.id)}/${fileName}`);
                 const file = {
                     name: fileName,
-                    contents,
+                    contents
                 };
                 logBadgeAction("Removed", user, badge, undefined, undefined, file);
             });
@@ -328,22 +326,22 @@ const handler: CommandInteractionHandler = {
 
         if (subCommand === "remove") {
             const existingBadge = BadgeData[user.id]?.[existingBadgeIndex!];
-            if (!existingBadge) return i.createMessage({
-                content: "Badge not found",
-                flags: MessageFlags.EPHEMERAL
-            });
+            if (!existingBadge)
+                return i.createMessage({
+                    content: "Badge not found",
+                    flags: MessageFlags.EPHEMERAL
+                });
 
             const fileName = new URL(existingBadge.badge).pathname.split("/").pop()!;
             const contents = readFileSync(`${badgesForUser(user.id)}/${fileName}`);
             removeBadgeImage(user.id, fileName);
 
             BadgeData[user.id].splice(existingBadgeIndex!, 1);
-            if (BadgeData[user.id].length === 0)
-                delete BadgeData[user.id];
+            if (BadgeData[user.id].length === 0) delete BadgeData[user.id];
 
             const file = {
                 name: fileName,
-                contents,
+                contents
             };
 
             logBadgeAction("Removed", user, existingBadge, undefined, undefined, file);
@@ -352,7 +350,7 @@ const handler: CommandInteractionHandler = {
 
             return i.createMessage({
                 content: "Done!",
-                flags: MessageFlags.EPHEMERAL,
+                flags: MessageFlags.EPHEMERAL
             });
         }
 
@@ -446,7 +444,7 @@ const handler: CommandInteractionHandler = {
 
         const newBadgeData: BadgeInfo = {
             tooltip: tooltip,
-            badge: `https://badge.equicord.org/badges/${user.id}/${fileName}`,
+            badge: `https://badge.equicord.org/badges/${user.id}/${fileName}`
         };
         if (imgData2x) newBadgeData["2"] = 1;
 
@@ -460,7 +458,7 @@ const handler: CommandInteractionHandler = {
                 const contents = readFileSync(`${badgesForUser(user.id)}/${fileName}`);
                 const file = {
                     name: fileName,
-                    contents,
+                    contents
                 };
                 logBadgeAction("Edited", user, existingBadge, newBadgeData, undefined, file);
                 removeBadgeImage(user.id, fileName);
@@ -478,7 +476,8 @@ const handler: CommandInteractionHandler = {
         if (guild) {
             const member = await guild.getMember(user.id).catch(() => null);
             if (member && !member.roles.includes(Config.roles.donor))
-                await member.addRole(Config.roles.donor, "Donor badge has been added"); {
+                await member.addRole(Config.roles.donor, "Donor badge has been added");
+            {
             }
         }
 
@@ -489,7 +488,8 @@ const handler: CommandInteractionHandler = {
     },
     autoComplete(i) {
         const user = i.data.options.getUserOption("user")!;
-        const oldBadgeInput = i.data.options.getOptions().find(opt => opt.name === "badge" || opt.name === "before")!.value as string;
+        const oldBadgeInput = i.data.options.getOptions().find(opt => opt.name === "badge" || opt.name === "before")!
+            .value as string;
         const existingBadges = BadgeData[user.value];
 
         return i.result(
@@ -499,17 +499,19 @@ const handler: CommandInteractionHandler = {
                     value: String(i)
                 }))
                 .filter(b => b.name.toLowerCase().includes(oldBadgeInput.toLowerCase()))
-                .slice(0, 25)
-            ?? []
+                .slice(0, 25) ?? []
         );
     }
 };
 
 function registerCommand(data: ChatInputCommandOptions) {
-    registerChatInputCommand({
-        ...data,
-        defaultMemberPermissions: "0",
-    }, handler);
+    registerChatInputCommand(
+        {
+            ...data,
+            defaultMemberPermissions: "0"
+        },
+        handler
+    );
 }
 
 const RequiredUser = <CommandUserOption name="user" required />;
@@ -519,7 +521,9 @@ const Optimize = <CommandBooleanOption name="optimize" />;
 const Image = <CommandAttachmentOption name="image" />;
 const ImageUrl = <CommandStringOption name="image-url" />;
 const makeTooltip = (required: boolean) => <CommandStringOption name="tooltip" required={required} />;
-const makeExistingBadge = (name: string, required = true) => <CommandIntegerOption name={name} required={required} autocomplete />;
+const makeExistingBadge = (name: string, required = true) => (
+    <CommandIntegerOption name={name} required={required} autocomplete />
+);
 
 registerCommand({
     name: COMMAND_NAME,
@@ -528,27 +532,13 @@ registerCommand({
             name: "add",
             description: "Add a new badge",
             type: ApplicationCommandOptionTypes.SUB_COMMAND,
-            options: [
-                RequiredUser,
-                makeTooltip(true),
-                ImageUrl,
-                Image,
-                makeExistingBadge("before", false),
-                Optimize
-            ]
+            options: [RequiredUser, makeTooltip(true), ImageUrl, Image, makeExistingBadge("before", false), Optimize]
         },
         {
             name: "edit",
             description: "Edit an existing badge",
             type: ApplicationCommandOptionTypes.SUB_COMMAND,
-            options: [
-                RequiredUser,
-                makeExistingBadge("badge"),
-                makeTooltip(false),
-                ImageUrl,
-                Image,
-                Optimize
-            ]
+            options: [RequiredUser, makeExistingBadge("badge"), makeTooltip(false), ImageUrl, Image, Optimize]
         },
         {
             name: "remove",

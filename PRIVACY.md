@@ -18,13 +18,13 @@ Equibot is free software. Its full source code is public at [github.com/Equicord
 
 The bot keeps the following data in its own database and files. Nothing else is stored long-term.
 
-| Data | When it's collected | Why | How long it's kept |
-| --- | --- | --- | --- |
-| Your Discord user ID and role IDs | When you leave the server while holding certain roles | To give those roles back if you rejoin (for example, so a mute can't be avoided by leaving and rejoining) | Until you rejoin, or until a moderator removes it |
-| Your Discord user ID and GitHub account ID | When you link your GitHub account with the `link-github` command | To give you roles based on your GitHub contributions, sponsorships, or organization membership | Until you ask us to unlink it |
-| Your Discord user ID and the ticket channel ID | When you open a modmail ticket | To connect you to your open ticket | Until the ticket is closed |
-| Your Discord user ID | When a moderator mutes you from certain features | To enforce the mute | Until the mute is removed |
-| Your Discord user ID, badge image, and badge tooltip | When an Equicord staff member gives you a badge (for example, a donor or translator badge) | To show your badge to other Equicord users | Until the badge is removed |
+| Data                                                 | When it's collected                                                                        | Why                                                                                                       | How long it's kept                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Your Discord user ID and role IDs                    | When you leave the server while holding certain roles                                      | To give those roles back if you rejoin (for example, so a mute can't be avoided by leaving and rejoining) | Until you rejoin, or until a moderator removes it |
+| Your Discord user ID and GitHub account ID           | When you link your GitHub account with the `link-github` command                           | To give you roles based on your GitHub contributions, sponsorships, or organization membership            | Until you ask us to unlink it                     |
+| Your Discord user ID and the ticket channel ID       | When you open a modmail ticket                                                             | To connect you to your open ticket                                                                        | Until the ticket is closed                        |
+| Your Discord user ID                                 | When a moderator mutes you from certain features                                           | To enforce the mute                                                                                       | Until the mute is removed                         |
+| Your Discord user ID, badge image, and badge tooltip | When an Equicord staff member gives you a badge (for example, a donor or translator badge) | To show your badge to other Equicord users                                                                | Until the badge is removed                        |
 
 **Badges are public.** Badge images and tooltips are published at `badge.equicord.org` so the Equicord client can display them, and anyone can view them.
 
@@ -47,12 +47,12 @@ When the bot or a moderator takes action, such as deleting a message, timing out
 
 Some features send data to outside services. Each service handles that data under its own privacy policy.
 
-| Service | What's sent | When |
-| --- | --- | --- |
-| [Discord](https://discord.com/privacy) | Everything the bot does goes through Discord | Always |
-| [Google Gemini API](https://policies.google.com/privacy) | The text of your message | Only when you chat with the bot's AI feature ("Clyde"), which is limited to certain roles |
-| [Google Translate](https://policies.google.com/privacy) | The text you ask to translate | Only when you use a translate command |
-| [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | An OAuth login you approve on GitHub | Only when you link your GitHub account. We use the access token once to check your public profile, contributions, sponsorship, and organization membership, and we don't keep it. |
+| Service                                                                                            | What's sent                                  | When                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Discord](https://discord.com/privacy)                                                             | Everything the bot does goes through Discord | Always                                                                                                                                                                            |
+| [Google Gemini API](https://policies.google.com/privacy)                                           | The text of your message                     | Only when you chat with the bot's AI feature ("Clyde"), which is limited to certain roles                                                                                         |
+| [Google Translate](https://policies.google.com/privacy)                                            | The text you ask to translate                | Only when you use a translate command                                                                                                                                             |
+| [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | An OAuth login you approve on GitHub         | Only when you link your GitHub account. We use the access token once to check your public profile, contributions, sponsorship, and organization membership, and we don't keep it. |
 
 Translation requests may be routed through a Cloudflare Worker that we run. The worker forwards requests and does not log them.
 
