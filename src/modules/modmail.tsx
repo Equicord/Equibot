@@ -327,10 +327,15 @@ if (enabled) {
             if (!thread) return;
 
             await thread.createMessage(
-                <ComponentMessage allowedMentions={{ users: [interaction.user.id, DONOR_TICKET_USER_ID] }}>
+                <ComponentMessage
+                    allowedMentions={{
+                        users: [interaction.user.id, DONOR_TICKET_USER_ID],
+                        roles: [TICKET_ROLE_ID]
+                    }}
+                >
                     <Container>
                         <TextDisplay>
-                            👋 {interaction.user.mention} {`<@${DONOR_TICKET_USER_ID}>`}
+                            👋 {interaction.user.mention} {`<@${DONOR_TICKET_USER_ID}>`} {`<@&${TICKET_ROLE_ID}>`}
                             <br />
                             <br />
                             {prompt}
@@ -442,13 +447,13 @@ if (enabled) {
             const [images, otherFiles] = partition(files, f => f.contentType?.startsWith("image/") ?? false);
 
             const isDonor = reason === Ids.REASON_DONOR;
-            const staffMention = isDonor ? `<@${DONOR_TICKET_USER_ID}>` : `<@&${TICKET_ROLE_ID}>`;
+            const staffMention = isDonor ? `<@${DONOR_TICKET_USER_ID}> <@&${TICKET_ROLE_ID}>` : `<@&${TICKET_ROLE_ID}>`;
 
             const msg = await thread.createMessage(
                 <ComponentMessage
                     allowedMentions={{
                         users: isDonor ? [interaction.user.id, DONOR_TICKET_USER_ID] : [interaction.user.id],
-                        roles: isDonor ? [] : [TICKET_ROLE_ID]
+                        roles: [TICKET_ROLE_ID]
                     }}
                     files={files}
                 >
@@ -534,8 +539,14 @@ if (enabled) {
 
             const isBan = interaction.data.customID.startsWith("modmail:close-ban:");
             const isModAction = interaction.member.roles.includes(modRoleId);
+            const canClose = isModAction || interaction.member.roles.includes(TICKET_ROLE_ID);
 
-            if (isBan && !isModAction) return;
+            if (isBan && !isModAction) {
+                return interaction.createMessage({
+                    content: "You don't have permission to ban users from modmail.",
+                    flags: MessageFlags.EPHEMERAL
+                });
+            }
 
             const res = await db
                 .selectFrom("tickets")
@@ -544,7 +555,12 @@ if (enabled) {
                 .executeTakeFirst();
             if (!res) return;
 
-            if (res.userId !== interaction.user.id && !isModAction) return;
+            if (res.userId !== interaction.user.id && !canClose) {
+                return interaction.createMessage({
+                    content: "You don't have permission to close this ticket.",
+                    flags: MessageFlags.EPHEMERAL
+                });
+            }
 
             await interaction.defer(MessageFlags.EPHEMERAL);
 
