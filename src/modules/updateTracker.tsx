@@ -12,6 +12,7 @@ import { sleep } from "~/util/time";
 import { ActionRow, Button, Container, Section, Separator, TextDisplay, Thumbnail } from "~components";
 
 type ReleaseType = "stable" | "beta" | "alpha";
+type PhoenixChannel = "stable" | "ptb" | "canary" | "development";
 type PhoenixPlatform = "win" | "osx" | "linux";
 type PhoenixArch = "x64" | "arm64";
 type TestFlightStatus = "open" | "full" | "closed" | "unknown" | "notfound" | "ratelimited";
@@ -54,7 +55,7 @@ interface PhoenixRelease {
     url: string;
 }
 
-type PhoenixIndex = Partial<Record<PhoenixPlatform, Partial<Record<PhoenixArch, PhoenixRelease | null>>>>;
+type PhoenixIndex = Partial<Record<PhoenixChannel, Partial<Record<PhoenixPlatform, Partial<Record<PhoenixArch, PhoenixRelease | null>>>>>>;
 
 interface TrackerIndex {
     android: { latest: Record<ReleaseType, AndroidRelease | null> };
@@ -69,7 +70,7 @@ type TrackerEvent =
     | { type: "android"; channel: ReleaseType; release: AndroidRelease; previousVersionCode: number | null }
     | { type: "appstore"; release: AppStoreRelease; previousVersion: string | null }
     | { type: "testflight"; release: TestFlightRelease; previousBuild: string | null; program: TestFlightProgram | null }
-    | { type: "phoenix"; platform: PhoenixPlatform; arch: PhoenixArch; release: PhoenixRelease; previousVersion: string | null };
+    | { type: "phoenix"; channel: PhoenixChannel; platform: PhoenixPlatform; arch: PhoenixArch; release: PhoenixRelease; previousVersion: string | null };
 
 const { enabled, android, appstore, testflight, phoenix, phoenixChannelId, api, webhookSecret, logChannelId } = Config.updateTracker;
 
@@ -98,6 +99,8 @@ const TESTFLIGHT_STATUS_LABELS: Record<TestFlightStatus, string> = {
 };
 
 const ANDROID_COLORS: Record<ReleaseType, number> = { stable: 0x675AF5, beta: 0xEE850B, alpha: 0xFEF40C };
+
+const PHOENIX_CHANNELS: Record<PhoenixChannel, string> = { stable: "Stable", ptb: "PTB", canary: "Canary", development: "Development" };
 
 const PHOENIX_PLATFORMS: Record<PhoenixPlatform, { name: string; icon: string; color: number }> = {
     win: { name: "Windows", icon: "windows.png", color: 0x00ADEF },
@@ -325,31 +328,33 @@ export function checkTestFlight(bypass = false, extraChannelId?: string, release
 
 export function checkPhoenix(releases: PhoenixIndex): Promise<void> {
     return serialized(async () => {
-        for (const [platform, arches] of Object.entries(releases) as [PhoenixPlatform, PhoenixIndex[PhoenixPlatform]][]) {
-            for (const [arch, release] of Object.entries(arches ?? {}) as [PhoenixArch, PhoenixRelease | null][]) {
-                if (!release) continue;
+        for (const [channel, platforms] of Object.entries(releases) as [PhoenixChannel, PhoenixIndex[PhoenixChannel]][]) {
+            for (const [platform, arches] of Object.entries(platforms ?? {}) as [PhoenixPlatform, Partial<Record<PhoenixArch, PhoenixRelease | null>>][]) {
+                for (const [arch, release] of Object.entries(arches ?? {}) as [PhoenixArch, PhoenixRelease | null][]) {
+                    if (!release) continue;
 
-                const versionFile = join(DATA_DIR, `./discord_version.phoenix.${platform}.${arch}.txt`);
-                const previous = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, "utf-8").trim() : null;
-                if (previous === release.version) continue;
+                    const versionFile = join(DATA_DIR, `./discord_version.phoenix.${channel}.${platform}.${arch}.txt`);
+                    const previous = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, "utf-8").trim() : null;
+                    if (previous === release.version) continue;
 
-                const { name, icon, color } = PHOENIX_PLATFORMS[platform];
+                    const { name, icon, color } = PHOENIX_PLATFORMS[platform];
 
-                const components = <>
-                    <Container accentColor={color}>
-                        <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/${icon}`} />}>
-                            <TextDisplay>### New Phoenix Release</TextDisplay>
-                            <TextDisplay>{`**${release.version}** · ${name} ${arch}\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
-                            {previous && <TextDisplay>{`**Previous:** ${previous}`}</TextDisplay>}
-                        </Section>
-                    </Container>
-                    <ActionRow>
-                        <Button style={ButtonStyles.LINK} url={release.url}>Download</Button>
-                    </ActionRow>
-                </>;
+                    const components = <>
+                        <Container accentColor={color}>
+                            <Section accessory={<Thumbnail url={`${Config.httpServer.domain}/public/${icon}`} />}>
+                                <TextDisplay>{`### New Phoenix ${PHOENIX_CHANNELS[channel]} Release`}</TextDisplay>
+                                <TextDisplay>{`**${release.version}** · ${name} ${arch}\n-# Detected <t:${Math.floor(Date.now() / 1000)}:f>`}</TextDisplay>
+                                {previous && <TextDisplay>{`**Previous:** ${previous}`}</TextDisplay>}
+                            </Section>
+                        </Container>
+                        <ActionRow>
+                            <Button style={ButtonStyles.LINK} url={release.url}>Download</Button>
+                        </ActionRow>
+                    </>;
 
-                await postUpdateMessage([phoenixChannelId], components as any, `Phoenix ${platform} ${arch}`);
-                fs.writeFileSync(versionFile, release.version, "utf-8");
+                    await postUpdateMessage([phoenixChannelId], components as any, `Phoenix ${channel} ${platform} ${arch}`);
+                    fs.writeFileSync(versionFile, release.version, "utf-8");
+                }
             }
         }
     });
@@ -365,7 +370,7 @@ function isTrackerEvent(value: any): value is TrackerEvent {
         case "testflight":
             return typeof value.release.version === "string" && typeof value.release.build === "string";
         case "phoenix":
-            return value.platform in PHOENIX_PLATFORMS && ["x64", "arm64"].includes(value.arch) && typeof value.release.version === "string" && typeof value.release.url === "string";
+            return value.channel in PHOENIX_CHANNELS && value.platform in PHOENIX_PLATFORMS && ["x64", "arm64"].includes(value.arch) && typeof value.release.version === "string" && typeof value.release.url === "string";
         default:
             return false;
     }
@@ -383,7 +388,7 @@ async function handleTrackerEvent(event: TrackerEvent): Promise<void> {
             if (testflight) await checkTestFlight(false, undefined, event.release, event.program);
             break;
         case "phoenix":
-            if (phoenix) await checkPhoenix({ [event.platform]: { [event.arch]: event.release } });
+            if (phoenix) await checkPhoenix({ [event.channel]: { [event.platform]: { [event.arch]: event.release } } });
             break;
     }
 }
