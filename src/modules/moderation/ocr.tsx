@@ -35,7 +35,7 @@ export async function ocrModerate(msg: Message<AnyTextableGuildChannel>, results
         .map(({ fileContents, text }) => {
             const matchedKeywords = [...new Set(text.match(re)?.map(term => term.toLowerCase()) ?? [])];
 
-            if (matchedKeywords.length < 2 && !matchedKeywords.includes("rakeback")) return null;
+            if (matchedKeywords.length < 2) return null;
 
             return { buffer: fileContents, matchedKeywords };
         })
