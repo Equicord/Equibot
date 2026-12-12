@@ -47,5 +47,7 @@ COPY public ./public
 RUN pnpm install --prod --frozen-lockfile
 
 COPY --from=build /app/dist ./dist
+COPY sql ./sql
+COPY scripts/container-entrypoint.sh ./scripts/container-entrypoint.sh
 
-CMD ["pnpm", "start"]
+CMD ["/app/scripts/container-entrypoint.sh"]

@@ -13,7 +13,7 @@ Prequisites: git, nodejs, pnpm
 1. Clone the repository
 2. Copy `config.example.toml` to `config.toml` and fill in all values. Many modules can be disabled via their `enabled` config value.
    If you disable a module, you don't need to fill in any other config values for it.
-3. Set `POSTGRES_URI` and run `pnpm sql:up` to create the database tables
+3. Set `POSTGRES_URI`. For manual installs, run `pnpm sql:up` to create or update the database tables. Container images apply the schema on startup.
 
 ## Running
 
