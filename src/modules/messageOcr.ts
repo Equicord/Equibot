@@ -49,7 +49,7 @@ export async function ocrMessage(msg: Message, isEdit: boolean) {
                     const fileContents = await fetchBuffer(att.url);
                     if (fileContents.byteLength > MAX_OCR_FILE_BYTES) return null;
 
-                    const { width, height } = await sharp(fileContents).metadata();
+                    const { width, height } = await sharp(fileContents, { limitInputPixels: false }).metadata();
                     if (!width || !height) return null;
                     if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) return null;
                     if (width * height > MAX_IMAGE_PIXELS) return null;

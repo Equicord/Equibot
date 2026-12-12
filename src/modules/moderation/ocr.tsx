@@ -32,8 +32,14 @@ export async function ocrModerate(msg: Message<AnyTextableGuildChannel>, results
     if (!msg.channel.permissionsOf(msg.client.user.id).has("MANAGE_MESSAGES")) return false;
 
     const matchedAttachments = results
-        .map(({ fileContents, text }) => ({ buffer: fileContents, matchedKeywords: text.match(re) }))
-        .filter(a => a.matchedKeywords?.length);
+        .map(({ fileContents, text }) => {
+            const matchedKeywords = [...new Set(text.match(re)?.map(term => term.toLowerCase()) ?? [])];
+
+            if (matchedKeywords.length < 2 && !matchedKeywords.includes("rakeback")) return null;
+
+            return { buffer: fileContents, matchedKeywords };
+        })
+        .filter((attachment): attachment is NonNullable<typeof attachment> => attachment !== null);
 
     if (!matchedAttachments.length) return false;
 
