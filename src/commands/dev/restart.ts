@@ -9,7 +9,7 @@ export async function restart(channelId: string, messageId: string) {
         stickyStates: backupStickyStates()
     };
 
-    // systemd will restart us
+    // systemd or kubernetes will restart us
     process.exit(0);
 }
 

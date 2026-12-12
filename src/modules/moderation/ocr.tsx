@@ -4,10 +4,10 @@ import { ComponentMessage, Container, MediaGallery, MediaGalleryItem, TextDispla
 import { logUserRestriction } from "~/commands/moderation/utils";
 import { Colors, Emoji, Millis, REGULAR_ROLES, Seconds } from "~/constants";
 import { softBan } from "~/util/discord";
-import { fetchBuffer } from "~/util/fetch";
 import { checkPromise, silently } from "~/util/functions";
 import { logAutoModAction } from "~/util/logAction";
-import { readTextFromImage } from "~/util/ocr";
+
+import type { OcrResult } from "../messageOcr";
 
 const scamTerms = [
     "casino",
@@ -26,38 +26,16 @@ const re = new RegExp(scamTerms.map(term => `\\b${term}\\b`).join("|"), "ig");
 
 const currentlySoftBanning = new Set<string>();
 
-export async function ocrModerate(msg: Message<AnyTextableGuildChannel>): Promise<boolean> {
+export async function ocrModerate(msg: Message<AnyTextableGuildChannel>, results: OcrResult[]): Promise<boolean> {
     if (!msg.member || REGULAR_ROLES.some(role => msg.member.roles.includes(role))) return false;
+    if (msg.member.permissions.has("MANAGE_MESSAGES")) return false;
+    if (!msg.channel.permissionsOf(msg.client.user.id).has("MANAGE_MESSAGES")) return false;
 
-    const ownAttachments = msg.attachments.filter(att => att.contentType?.startsWith("image/"));
+    const matchedAttachments = results
+        .map(({ fileContents, text }) => ({ buffer: fileContents, matchedKeywords: text.match(re) }))
+        .filter(a => a.matchedKeywords?.length);
 
-    const forwardedAttachments = (
-        msg.messageSnapshots?.flatMap(snapshot => [...snapshot.message.attachments.values()]) ?? []
-    ).filter(att => att.contentType?.startsWith("image/"));
-
-    if (ownAttachments.length === 0 && forwardedAttachments.length === 0) return false;
-
-    const allAttachments = [...ownAttachments, ...forwardedAttachments];
-
-    const matchedAttachments = await Promise.all(
-        allAttachments.map(async att => {
-            try {
-                const buffer = await fetchBuffer(att.url);
-                const text = await readTextFromImage(buffer);
-                const matchedKeywords = text.match(re);
-
-                return {
-                    buffer,
-                    isMatch: !!matchedKeywords?.length,
-                    matchedKeywords
-                };
-            } catch (e) {
-                return null;
-            }
-        })
-    );
-
-    if (!matchedAttachments.some(a => a?.isMatch)) return false;
+    if (!matchedAttachments.length) return false;
 
     silently(msg.delete("Scam message"));
 
@@ -65,12 +43,10 @@ export async function ocrModerate(msg: Message<AnyTextableGuildChannel>): Promis
     currentlySoftBanning.add(msg.member.id);
     setTimeout(() => currentlySoftBanning.delete(msg.member.id), 10 * Millis.SECOND);
 
-    const fileData = matchedAttachments
-        .filter(a => a?.isMatch)
-        .map((a, i) => ({
-            file: { contents: a!.buffer, name: `image${i + 1}.png` },
-            matchedKeywords: a!.matchedKeywords
-        }));
+    const fileData = matchedAttachments.map((a, i) => ({
+        file: { contents: a.buffer, name: `image${i + 1}.png` },
+        matchedKeywords: a.matchedKeywords
+    }));
 
     const files = fileData.map(({ file }) => file);
     const renderMediaGallery = (useSpoiler: boolean) => (
@@ -89,7 +65,7 @@ export async function ocrModerate(msg: Message<AnyTextableGuildChannel>): Promis
         <ComponentMessage files={files}>
             <TextDisplay>## Kicked for suspected scam</TextDisplay>
             <TextDisplay>
-                You have been kicked from the Vencord server for posting a suspected scam image.
+                You have been kicked from the Equicord server for posting a suspected scam image.
                 <br />
                 <br />
                 You can find the flagged {files.length === 1 ? "image that was" : "images that were"} posted from your

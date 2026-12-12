@@ -94,12 +94,14 @@
         display: grid;
         place-items: center;
         padding: 0.5rem;
+        color: var(--heading);
         background: var(--surface);
-        border: 1px solid var(--muted);
-        border-radius: 0.35rem;
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        text-decoration: none;
     }
     .page-link[href]:hover {
-        border-color: var(--blue);
+        background: var(--raised);
     }
     .page-link[aria-disabled="true"] {
         color: var(--muted);

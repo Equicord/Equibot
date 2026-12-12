@@ -126,7 +126,7 @@
     .xp-progress progress {
         width: 100%;
         height: 0.85rem;
-        accent-color: var(--aqua);
+        accent-color: var(--accent);
     }
 
     .board-tabs {
@@ -141,16 +141,17 @@
         display: block;
         padding-block: 0.6rem;
         border-bottom: 2px solid transparent;
-        color: var(--text);
-        font-weight: 600;
+        color: var(--muted);
+        font-weight: 500;
         text-decoration: none;
     }
     .board-tabs a[aria-current] {
-        color: var(--purple);
+        color: var(--heading);
         border-color: currentColor;
     }
     .board-tabs a:hover {
-        text-decoration: underline;
+        color: var(--heading);
+        text-decoration: none;
     }
 
     .member-search {

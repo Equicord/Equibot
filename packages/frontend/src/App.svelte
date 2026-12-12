@@ -79,14 +79,24 @@
         max-width: 64rem;
         margin-inline: auto;
     }
-    header,
-    footer {
-        background: var(--surface);
-    }
     header {
         position: sticky;
         top: 0;
         z-index: 1;
+        background: rgb(10 10 10 / 80%);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--surface);
+    }
+    footer {
+        border-top: 1px solid var(--surface);
+    }
+    footer a {
+        color: var(--muted);
+        text-decoration: none;
+    }
+    footer a:hover {
+        color: var(--heading);
+        text-decoration: none;
     }
     .site-nav,
     .nav-links,
@@ -104,8 +114,8 @@
     .brand {
         gap: 0.55rem;
         font-size: 1.3rem;
-        font-weight: 750;
-        color: var(--text);
+        font-weight: 700;
+        color: var(--heading);
         text-decoration: none;
     }
     .brand img,
@@ -116,22 +126,15 @@
         gap: 1.2rem;
     }
     .nav-links a {
-        color: var(--text);
-        font-weight: 600;
+        color: var(--muted);
+        font-weight: 500;
         text-decoration: none;
     }
     .brand:hover,
-    .nav-links a:hover {
-        text-decoration: underline;
-    }
+    .nav-links a:hover,
     .nav-links a[aria-current] {
-        color: var(--purple);
-    }
-    .nav-links a:nth-child(2)[aria-current] {
-        color: var(--blue);
-    }
-    .nav-links a:nth-child(3)[aria-current] {
-        color: var(--aqua);
+        color: var(--heading);
+        text-decoration: none;
     }
     main {
         flex: 1;

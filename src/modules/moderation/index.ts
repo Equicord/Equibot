@@ -6,7 +6,6 @@ import { moderateImageHosts } from "./imageHosts";
 import { moderateInvites } from "./invites";
 import { moderateMultiChannelSpam } from "./multiChannelSpam";
 import { moderateNSFW } from "./nsfw";
-import { ocrModerate } from "./ocr";
 import { moderateSuspiciousFiles } from "./suspiciousFiles";
 
 export async function moderateMessage(msg: Message, isEdit: boolean) {
@@ -24,8 +23,7 @@ export async function moderateMessage(msg: Message, isEdit: boolean) {
         moderateInvites,
         moderateImageHosts,
         moderateSuspiciousFiles,
-        moderateNSFW,
-        ocrModerate
+        moderateNSFW
     ].filter(isTruthy);
 
     for (const moderate of moderationFunctions) {

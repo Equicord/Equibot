@@ -10,6 +10,7 @@ import { readTextFromImage } from "~/util/ocr";
 import { until } from "~/util/time";
 
 import { maybeAutoRespond } from "./autoResponses";
+import { ocrModerate } from "./moderation/ocr";
 
 export interface OcrResult {
     fileContents: Buffer<ArrayBuffer>;
@@ -30,7 +31,8 @@ export async function ocrMessage(msg: Message, isEdit: boolean) {
     const responseMessage = isEdit ? null : await maybeAutoRespond(msg, msg.content, AutoResponseContentType.TEXT);
 
     let totalBytes = 0;
-    const attachments = msg.attachments.filter(att => {
+    const forwardedAttachments = msg.messageSnapshots?.flatMap(s => [...s.message.attachments.values()]) ?? [];
+    const attachments = [...msg.attachments.values(), ...forwardedAttachments].filter(att => {
         if (!att.contentType?.startsWith("image/")) return false;
         if (att.size > MAX_OCR_FILE_BYTES) return false;
         if (totalBytes + att.size > MAX_OCR_TOTAL_BYTES) return false;
@@ -62,6 +64,11 @@ export async function ocrMessage(msg: Message, isEdit: boolean) {
             })
         )
     ).filter((result): result is OcrResult => result !== null);
+
+    if (await ocrModerate(msg, results)) {
+        silently(responseMessage?.delete());
+        return;
+    }
 
     const isMod = msg.member.permissions.has("MANAGE_MESSAGES") || msg.member.roles.includes(Config.roles.helper);
 
