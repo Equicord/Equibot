@@ -9,6 +9,7 @@ import { handleGithubLines } from "./modules/githubLines";
 import { ocrMessage } from "./modules/messageOcr";
 import { moderateMessage } from "./modules/moderation";
 import { OwnerId, setOwnerId } from "./owner";
+import { setBotStatus } from "./util/botStatus";
 import { Deduper } from "./util/Deduper";
 import { messageContainsText, reply } from "./util/discord";
 import { silently } from "./util/functions";
@@ -33,6 +34,8 @@ Vaius.once("ready", async () => {
     console.log(
         `https://discord.com/oauth2/authorize?client_id=${Vaius.user.id}&permissions=8&scope=bot+applications.commands`
     );
+
+    if (BotState.status) await setBotStatus(BotState.status);
 
     if (BotState.restartData) {
         const { channelId, messageId, completionMessage = "haiiii :3" } = BotState.restartData;

@@ -26,6 +26,8 @@ interface BotState {
 
     mutedUsers: string[];
 
+    status?: string;
+
     restartData?: {
         channelId: string;
         messageId: string;
