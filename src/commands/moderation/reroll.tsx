@@ -1,4 +1,13 @@
 import { ButtonStyles, CreateMessageOptions, EditMessageOptions, User } from "oceanic.js";
+import {
+    ActionRow,
+    Button,
+    ComponentMessage,
+    Container,
+    MediaGallery,
+    MediaGalleryItem,
+    TextDisplay
+} from "~components";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
@@ -6,7 +15,6 @@ import { Emoji } from "~/constants";
 import { drawRoleIcon, rerollCotd, rerollDonor, rerollFriends, rerollHelper } from "~/modules/regularCotd";
 import { handleComponentInteraction } from "~/SlashCommands";
 import { toHexColorString } from "~/util/text";
-import { ActionRow, Button, ComponentMessage, Container, MediaGallery, MediaGalleryItem, TextDisplay } from "~components";
 
 export type Role = "regular" | "helper" | "donor" | "friends";
 
@@ -31,27 +39,44 @@ export const ROLE_ALIASES: Record<string, Role> = {
     sub: "donor",
     f: "friends",
     friend: "friends",
-    friends: "friends",
+    friends: "friends"
 };
 
-async function reroll(role: Role, hex?: string, interactionUser?: User): Promise<CreateMessageOptions & EditMessageOptions> {
-    const color = await { regular: rerollCotd, helper: rerollHelper, donor: rerollDonor, friends: rerollFriends }[role](hex);
+async function reroll(
+    role: Role,
+    hex?: string,
+    interactionUser?: User
+): Promise<CreateMessageOptions & EditMessageOptions> {
+    const color = await { regular: rerollCotd, helper: rerollHelper, donor: rerollDonor, friends: rerollFriends }[role](
+        hex
+    );
     const image = await drawRoleIcon(color);
 
     return (
         // Passing empty attachments is a workaround for https://github.com/discord/discord-api-docs/issues/7529
         // FIXME: remove this when Discord fixes the issue
-        <ComponentMessage attachments={[]} files={[{
-            name: "blobcatcozy.png",
-            contents: image
-        }]}>
+        <ComponentMessage
+            attachments={[]}
+            files={[
+                {
+                    name: "blobcatcozy.png",
+                    contents: image
+                }
+            ]}
+        >
             <Container accentColor={parseInt(color.slice(1), 16)}>
-                <TextDisplay>### New {role} color of the day: {color}</TextDisplay>
+                <TextDisplay>
+                    ### New {role} color of the day: {color}
+                </TextDisplay>
                 <MediaGallery>
                     <MediaGalleryItem url="attachment://blobcatcozy.png" />
                 </MediaGallery>
 
-                {interactionUser && <TextDisplay>-# Last rerolled {`<t:${Math.round(Date.now() / 1000)}>`} by {interactionUser.mention}</TextDisplay>}
+                {interactionUser && (
+                    <TextDisplay>
+                        -# Last rerolled {`<t:${Math.round(Date.now() / 1000)}>`} by {interactionUser.mention}
+                    </TextDisplay>
+                )}
 
                 <ActionRow>
                     <Button

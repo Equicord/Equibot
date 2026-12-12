@@ -1,11 +1,11 @@
 import { ButtonStyles, InteractionTypes, MessageFlags } from "oceanic.js";
+import { ActionRow, Button, ComponentMessage, TextDisplay } from "~components";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { Emoji } from "~/constants";
 import { handleInteraction } from "~/SlashCommands";
 import { silently } from "~/util/functions";
-import { ActionRow, Button, ComponentMessage, TextDisplay } from "~components";
 
 const FOTD_CHANNEL_ID = "1547329048177414185";
 const FOTD_ROLE_ID = "1547329300586434740";
@@ -18,19 +18,22 @@ defineCommand({
     guildOnly: true,
     async execute({ msg, reply }) {
         const hasPerms = msg.member.roles.some(r => [Config.roles.mod, FOTD_ROLE_PINGERS].includes(r));
-        if (!hasPerms)
-            return silently(msg.createReaction(Emoji.Anger));
+        if (!hasPerms) return silently(msg.createReaction(Emoji.Anger));
 
         await reply(
             <ComponentMessage>
                 <TextDisplay>Ping for fact of the day?</TextDisplay>
                 <ActionRow>
-                    <Button style={ButtonStyles.SUCCESS} customID={`fotd-yes:${msg.author.id}:${msg.id}`}>Yes</Button>
-                    <Button style={ButtonStyles.DANGER} customID={`fotd-no:${msg.author.id}:${msg.id}`}>No</Button>
+                    <Button style={ButtonStyles.SUCCESS} customID={`fotd-yes:${msg.author.id}:${msg.id}`}>
+                        Yes
+                    </Button>
+                    <Button style={ButtonStyles.DANGER} customID={`fotd-no:${msg.author.id}:${msg.id}`}>
+                        No
+                    </Button>
                 </ActionRow>
             </ComponentMessage>
         );
-    },
+    }
 });
 
 handleInteraction({
@@ -50,8 +53,8 @@ handleInteraction({
             await interaction.client.rest.channels.createMessage(FOTD_CHANNEL_ID, {
                 content: `<@&${FOTD_ROLE_ID}>`,
                 allowedMentions: {
-                    roles: [FOTD_ROLE_ID],
-                },
+                    roles: [FOTD_ROLE_ID]
+                }
             });
         }
 

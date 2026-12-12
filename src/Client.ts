@@ -2,17 +2,27 @@ import { AnyTextableChannel, Member, Message, User } from "oceanic.js";
 
 import { CommandContext, Commands } from "./Commands";
 import Config from "./config";
-import { Emoji, Millis } from "./constants";
+import { Emoji, Millis, PROD } from "./constants";
 import { BotState } from "./db/botState";
+import { emojiCacheReady, ensureEmojis, getEmojiForReaction } from "./modules/emojiManager";
 import { handleGithubLines } from "./modules/githubLines";
+import { ocrMessage } from "./modules/messageOcr";
 import { moderateMessage } from "./modules/moderation";
 import { OwnerId, setOwnerId } from "./owner";
+import { Deduper } from "./util/Deduper";
 import { messageContainsText, reply } from "./util/discord";
 import { silently } from "./util/functions";
 import { handleError } from "./util/handleError";
 import { Vaius } from "./Vaius";
 
 Vaius.once("ready", async () => {
+    try {
+        await ensureEmojis();
+    } catch (err) {
+        await handleError("Failed to initialize emoji cache", err);
+        process.exit(1);
+    }
+
     Vaius.rest.oauth.getApplication().then(app => {
         setOwnerId(app.team?.ownerID ?? app.ownerID);
     });
@@ -20,13 +30,16 @@ Vaius.once("ready", async () => {
     console.log("hi");
     console.log(`Connected as ${Vaius.user.tag} (${Vaius.user.id})`);
     console.log(`I am in ${Vaius.guilds.size} guilds`);
-    console.log(`https://discord.com/oauth2/authorize?client_id=${Vaius.user.id}&permissions=8&scope=bot+applications.commands`);
+    console.log(
+        `https://discord.com/oauth2/authorize?client_id=${Vaius.user.id}&permissions=8&scope=bot+applications.commands`
+    );
 
     if (BotState.restartData) {
         const { channelId, messageId } = BotState.restartData;
         delete BotState.restartData;
 
-        await Vaius.rest.channels.editMessage(channelId, messageId, { content: "hiiii :3" })
+        await Vaius.rest.channels
+            .editMessage(channelId, messageId, { content: "hiiii :3" })
             .catch(() => Vaius.rest.channels.createMessage(channelId, { content: "hiiii :3" }));
     }
 });
@@ -45,11 +58,31 @@ Vaius.on("messageUpdate", (msg, oldMsg) => {
     handleMessage(msg, true);
 });
 
+const IntroRegex = /^(?:hi|hello|hey|sup|yo)? ?(?:i['’ʼʹ´]?m|i am) (.{1,32}?)$/i;
+const IntroCooldown = new Deduper(30 * Millis.MINUTE);
+async function handleIntroduction(msg: Message) {
+    if (!msg.inCachedGuildChannel() || msg.channel.parentID === Config.channels.support) return;
+
+    if (msg.content && Math.random() > 0.9 && IntroRegex.test(msg.content) && !IntroCooldown.getOrAdd(msg.author.id)) {
+        const [, name] = msg.content.match(IntroRegex)!;
+        if (await silently(msg.member.edit({ nick: name }))) {
+            reply(msg, { content: `Hi ${name}!` });
+        }
+    }
+}
+
 async function handleMessage(msg: Message, isEdit: boolean) {
     if (msg.author.bot) return;
 
     moderateMessage(msg, isEdit);
-    handleGithubLines(msg);
+    if (!isEdit) handleGithubLines(msg);
+
+    if (PROD) {
+        ocrMessage(msg, isEdit);
+        if (!isEdit) handleIntroduction(msg);
+    }
+
+    await emojiCacheReady;
 
     const lowerContent = msg.content.toLowerCase();
 
@@ -63,8 +96,7 @@ async function handleMessage(msg: Message, isEdit: boolean) {
     const cmd = Commands[cmdName];
     if (!cmd) return;
 
-    if (cmd.ownerOnly && msg.author.id !== OwnerId)
-        return;
+    if (cmd.ownerOnly && msg.author.id !== OwnerId) return;
 
     if (cmd.guildOnly && msg.inDirectMessageChannel())
         return reply(msg, { content: "This command can only be used in servers" });
@@ -73,8 +105,7 @@ async function handleMessage(msg: Message, isEdit: boolean) {
         if (!msg.inCachedGuildChannel()) return;
 
         const memberPerms = msg.channel.permissionsOf(msg.member);
-        if (cmd.permissions.some(perm => !memberPerms.has(perm)))
-            return;
+        if (cmd.permissions.some(perm => !memberPerms.has(perm))) return;
     }
 
     if (cmd.allowedRoles) {
@@ -88,23 +119,17 @@ async function handleMessage(msg: Message, isEdit: boolean) {
 
     if (!noRateLimit && cmd.rateLimits.getOrAdd(msg.author.id)) {
         silently(msg.createReaction("🛑"));
+        silently(msg.createReaction(getEmojiForReaction("snailcat")));
         return;
     }
 
-    if (!msg.channel)
-        await msg.client.rest.channels.get(msg.channelID);
+    if (!msg.channel) await msg.client.rest.channels.get(msg.channelID);
 
-    const context = new CommandContext(
-        msg as Message<AnyTextableChannel>,
-        prefix,
-        cmdName
-    );
+    const context = new CommandContext(msg as Message<AnyTextableChannel>, prefix, cmdName);
 
     try {
-        if (cmd.rawContent)
-            await cmd.execute(context, content.slice(cmdName.length).trim());
-        else
-            await cmd.execute(context, ...args);
+        if (cmd.rawContent) await cmd.execute(context, content.slice(cmdName.length).trim());
+        else await cmd.execute(context, ...args);
     } catch (e) {
         handleError(`Failed to run ${cmd.name}`, e);
         silently(reply(msg, { content: "oop, that didn't go well 💥" }));
@@ -115,19 +140,22 @@ async function handleMessage(msg: Message, isEdit: boolean) {
 Vaius.on("messageReactionAdd", async (maybeUncachedMsg, maybeUncachedReactor, reaction) => {
     if (reaction.emoji.name !== Emoji.X && reaction.emoji.name !== Emoji.TrashCan) return;
 
-    const msg = maybeUncachedMsg instanceof Message
-        ? maybeUncachedMsg
-        : await silently(Vaius.rest.channels.getMessage(maybeUncachedMsg.channelID, maybeUncachedMsg.id));
+    const msg =
+        maybeUncachedMsg instanceof Message
+            ? maybeUncachedMsg
+            : await silently(Vaius.rest.channels.getMessage(maybeUncachedMsg.channelID, maybeUncachedMsg.id));
 
     if (!msg || msg.author.id !== Vaius.user.id) return;
 
-    const reactor = maybeUncachedReactor instanceof User || maybeUncachedReactor instanceof Member
-        ? maybeUncachedReactor
-        : await silently(Vaius.rest.users.get(maybeUncachedReactor.id));
+    const reactor =
+        maybeUncachedReactor instanceof User || maybeUncachedReactor instanceof Member
+            ? maybeUncachedReactor
+            : await silently(Vaius.rest.users.get(maybeUncachedReactor.id));
 
     if (!reactor) return;
 
-    const canDeleteMessage = msg.referencedMessage?.author.id === reactor.id || messageContainsText(msg, `Auto-response invoked by ${reactor.username}`);
-    if (canDeleteMessage)
-        silently(msg.delete());
+    const canDeleteMessage =
+        msg.referencedMessage?.author.id === reactor.id ||
+        messageContainsText(msg, `Auto-response invoked by ${reactor.username}`);
+    if (canDeleteMessage) silently(msg.delete());
 });

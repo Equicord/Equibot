@@ -11,6 +11,7 @@ ENV PATH="$PNPM_HOME:$PATH"
 RUN npm install -g corepack && corepack enable
 
 COPY package*.json pnpm-*.yaml ./
+COPY packages/frontend/package.json ./packages/frontend/package.json
 COPY patches ./patches
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
@@ -39,6 +40,7 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 COPY package*.json pnpm-*.yaml ./
+COPY packages/frontend/package.json ./packages/frontend/package.json
 COPY patches ./patches
 COPY assets ./assets
 COPY public ./public

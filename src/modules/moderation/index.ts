@@ -1,5 +1,8 @@
 import { Message } from "oceanic.js";
+
 import { isTruthy } from "~/util/guards";
+
+import { moderateImageHosts } from "./imageHosts";
 import { moderateInvites } from "./invites";
 import { moderateMultiChannelSpam } from "./multiChannelSpam";
 import { moderateNSFW } from "./nsfw";
@@ -12,14 +15,14 @@ export async function moderateMessage(msg: Message, isEdit: boolean) {
     if (!msg.channel.permissionsOf(msg.client.user.id).has("MANAGE_MESSAGES")) return;
 
     // FIXME: make this less bad
-    if (msg.messageSnapshots?.length)
-        msg.content = msg.messageSnapshots[0].message?.content || msg.content;
+    if (msg.messageSnapshots?.length) msg.content = msg.messageSnapshots[0].message?.content || msg.content;
 
     if (msg.member?.permissions.has("MANAGE_MESSAGES")) return;
 
     const moderationFunctions = [
         !isEdit && moderateMultiChannelSpam,
         moderateInvites,
+        moderateImageHosts,
         moderateSuspiciousFiles,
         moderateNSFW,
         ocrModerate

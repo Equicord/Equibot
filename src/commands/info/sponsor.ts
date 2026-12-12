@@ -41,7 +41,7 @@ defineCommand({
 registerChatInputCommand(
     {
         name: "sponsor",
-        description: "Get sponsor link for the development of Equicord and related projects",
+        description: "Get sponsor link for the development of Equicord and related projects"
     },
     {
         handle(interaction) {

@@ -36,9 +36,18 @@ function getBrowserVersion(url: string, versionRe: RegExp) {
     }, 5 * Millis.MINUTE);
 }
 
-const getChromeVersion = getBrowserVersion("https://chromewebstore.google.com/detail/equicord-web/mcambpfmpjnncfoodejdmehedbkjepmi", VersionRe);
-const getFirefoxVersion = getBrowserVersion("https://addons.mozilla.org/api/v5/addons/addon/equicord-web/", FirefoxVersionRe);
-const getEdgeVersion = getBrowserVersion("https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/nelknkpngcgdndlgikhfmldidjdjljgd", EdgeVersionRe);
+const getChromeVersion = getBrowserVersion(
+    "https://chromewebstore.google.com/detail/equicord-web/mcambpfmpjnncfoodejdmehedbkjepmi",
+    VersionRe
+);
+const getFirefoxVersion = getBrowserVersion(
+    "https://addons.mozilla.org/api/v5/addons/addon/equicord-web/",
+    FirefoxVersionRe
+);
+const getEdgeVersion = getBrowserVersion(
+    "https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/nelknkpngcgdndlgikhfmldidjdjljgd",
+    EdgeVersionRe
+);
 
 defineCommand({
     name: "check-extension-version",
@@ -83,9 +92,13 @@ defineCommand({
                 if (cmp === 0) {
                     messages.push(`The Equicord ${displayName} Extension is up to date! (v${version})`);
                 } else if (cmp > 0) {
-                    messages.push(`The Equicord ${displayName} Extension is newer than the latest GitHub release! (v${version} vs v${latestVersion})`);
+                    messages.push(
+                        `The Equicord ${displayName} Extension is newer than the latest GitHub release! (v${version} vs v${latestVersion})`
+                    );
                 } else {
-                    messages.push(`The Equicord ${displayName} Extension is out of date! (v${version} vs v${latestVersion})`);
+                    messages.push(
+                        `The Equicord ${displayName} Extension is out of date! (v${version} vs v${latestVersion})`
+                    );
                 }
             })
         );

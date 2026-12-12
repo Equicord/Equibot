@@ -1,0 +1,166 @@
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+    ::view-transition-group(root) {
+        animation-duration: 160ms;
+    }
+}
+@font-face {
+    font-family: Inter;
+    src: url("./Inter.var-subset.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: dark;
+    --bg: #282828;
+    --surface: #1d2021;
+    --text: #d4be98;
+    --muted: #a79a83;
+    --line: #45403d;
+    --purple: #d3869b;
+    --blue: #7caea3;
+    --aqua: #89b481;
+    font:
+        1rem/1.5 Inter,
+        system-ui,
+        sans-serif;
+    color: var(--text);
+    background: var(--bg);
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        color-scheme: light;
+        --bg: #f5edca;
+        --surface: #f9f5d7;
+        --text: #644735;
+        --muted: #756452;
+        --line: #d8cbb1;
+        --purple: #945e80;
+        --blue: #45707a;
+        --aqua: #4b7a5d;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+}
+#app {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+}
+
+h1,
+h2,
+p,
+dl {
+    margin: 0;
+}
+h1,
+h2 {
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+h1 {
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
+    margin-bottom: 1.5rem;
+}
+h2 {
+    font-size: 1.4rem;
+    margin-bottom: 0.6rem;
+}
+
+a {
+    color: var(--blue);
+    text-underline-offset: 0.18em;
+}
+a:hover {
+    text-decoration: underline;
+}
+a:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: 3px;
+}
+
+input,
+button {
+    padding: 0.5rem 0.75rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--muted);
+    border-radius: 0.35rem;
+    font: inherit;
+}
+button {
+    color: var(--blue);
+    cursor: pointer;
+}
+button:hover {
+    border-color: var(--blue);
+}
+input:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: 2px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+thead {
+    background: var(--surface);
+}
+td,
+th {
+    height: 3rem;
+    padding-inline: 0.85rem;
+    white-space: nowrap;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+}
+td.name {
+    max-width: 0;
+}
+td a {
+    text-decoration: none;
+}
+th {
+    font-weight: 650;
+}
+.number {
+    width: 1%;
+    text-align: right;
+}
+.rank {
+    width: 4rem;
+    color: var(--muted);
+}
+
+.panel {
+    padding: 1.25rem 1.5rem;
+    border-radius: 0.5rem;
+    background: var(--surface);
+}
+.summary {
+    color: var(--muted);
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 520px) {
+    td,
+    th {
+        padding-inline: 0.35rem;
+    }
+    .rank {
+        width: 2.5rem;
+    }
+}

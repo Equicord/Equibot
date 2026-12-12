@@ -1,4 +1,5 @@
 import { ComponentTypes, InteractionTypes, MessageFlags, TextInputStyles, User } from "oceanic.js";
+import { CommandSubCommandOption, CommandUserOption } from "~components";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
@@ -7,21 +8,18 @@ import { handleInteraction, registerChatInputCommand } from "~/SlashCommands";
 import { canManageMutedUsers } from "~/util/mutedUsers";
 import { buildContent } from "~/util/muteScreenrecordingsFormat";
 import { resolveUser } from "~/util/resolvers";
-import { CommandSubCommandOption, CommandUserOption } from "~components";
 
 const Name = "ss-mute";
 
 function addMutedUser(user: Pick<User, "id" | "mention">) {
-    if (BotState.mutedUsers.includes(user.id))
-        return `${user.mention} is already on the list.`;
+    if (BotState.mutedUsers.includes(user.id)) return `${user.mention} is already on the list.`;
 
     BotState.mutedUsers = [...BotState.mutedUsers, user.id];
     return `Added ${user.mention} to the screen recording mute list.`;
 }
 
 function removeMutedUser(user: Pick<User, "id" | "mention">) {
-    if (!BotState.mutedUsers.includes(user.id))
-        return `${user.mention} isn't on the list.`;
+    if (!BotState.mutedUsers.includes(user.id)) return `${user.mention} isn't on the list.`;
 
     BotState.mutedUsers = BotState.mutedUsers.filter(id => id !== user.id);
     return `Removed ${user.mention} from the screen recording mute list.`;
@@ -128,22 +126,26 @@ handleInteraction({
         await interaction.createModal({
             title: "Edit Message",
             customID: `mute-screenrecordings-edit-modal:${authorId}`,
-            components: [{
-                type: ComponentTypes.ACTION_ROW,
-                components: [{
-                    type: ComponentTypes.TEXT_INPUT,
-                    customID: "text",
-                    label: "Message",
-                    style: TextInputStyles.PARAGRAPH,
-                    value: (() => {
-                        const prefix = `From <@${authorId}> (video muted):\n\n`;
-                        const { content } = interaction.message;
-                        return content.startsWith(prefix) ? content.slice(prefix.length) : content;
-                    })(),
-                    maxLength: 1900,
-                    required: false
-                }]
-            }]
+            components: [
+                {
+                    type: ComponentTypes.ACTION_ROW,
+                    components: [
+                        {
+                            type: ComponentTypes.TEXT_INPUT,
+                            customID: "text",
+                            label: "Message",
+                            style: TextInputStyles.PARAGRAPH,
+                            value: (() => {
+                                const prefix = `From <@${authorId}> (video muted):\n\n`;
+                                const { content } = interaction.message;
+                                return content.startsWith(prefix) ? content.slice(prefix.length) : content;
+                            })(),
+                            maxLength: 1900,
+                            required: false
+                        }
+                    ]
+                }
+            ]
         });
     }
 });

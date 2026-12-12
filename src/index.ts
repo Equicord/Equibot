@@ -1,9 +1,7 @@
 import "./config";
-
 import "__modules__";
 import "./Client";
 import "./Commands";
-
 import { initModListeners } from "./modules/moderation/listeners";
 import { initRoleListeners } from "./modules/roleTracker";
 import { initUpdateTracker } from "./modules/updateTracker";
@@ -26,8 +24,7 @@ process.on("uncaughtException", async err => {
 
 Vaius.on("error", err => {
     // Ignore 5xx errors from Discord
-    if (String(err).includes("Unexpected server response: 5"))
-        return console.error(err);
+    if (String(err).includes("Unexpected server response: 5")) return console.error(err);
 
     handleError("Unhandled Client Error", err);
 });

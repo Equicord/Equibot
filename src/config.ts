@@ -2,7 +2,27 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import { parse as parseToml } from "toml";
-import { array, boolean, check, getDotPath, integer, maxValue, minLength, minValue, number, object, optional, picklist, pipe, safeParse, string, type InferOutput, type ObjectEntries } from "valibot";
+import {
+    array,
+    boolean,
+    check,
+    getDotPath,
+    integer,
+    maxValue,
+    minLength,
+    minValue,
+    number,
+    object,
+    optional,
+    picklist,
+    pipe,
+    record,
+    safeParse,
+    string,
+    transform,
+    type InferOutput,
+    type ObjectEntries
+} from "valibot";
 
 const configPath = join(__dirname, "..", "config.toml");
 
@@ -12,12 +32,16 @@ const getMissingKeys = (input: Record<string, unknown>, entries: ObjectEntries) 
     Object.keys(entries).filter(key => input[key] === "" || input[key] === undefined);
 
 // entries are required when the module is enabled, optionalEntries never are
-function enabledConfig<const TEntries extends ObjectEntries, const TOptional extends ObjectEntries = {}>(entries: TEntries, optionalEntries?: TOptional) {
+function enabledConfig<const TEntries extends ObjectEntries, const TOptional extends ObjectEntries = {}>(
+    entries: TEntries,
+    optionalEntries?: TOptional
+) {
     return pipe(
-        object({ enabled: boolean(), ...entries, ...(optionalEntries ?? {} as TOptional) }),
+        object({ enabled: boolean(), ...entries, ...(optionalEntries ?? ({} as TOptional)) }),
         check(
             input => !input.enabled || getMissingKeys(input, entries).length === 0,
-            issue => `Missing required values for enabled module: ${getMissingKeys(issue.input as Record<string, unknown>, entries).join(", ")}`
+            issue =>
+                `Missing required values for enabled module: ${getMissingKeys(issue.input as Record<string, unknown>, entries).join(", ")}`
         )
     );
 }
@@ -25,6 +49,7 @@ function enabledConfig<const TEntries extends ObjectEntries, const TOptional ext
 const ConfigSchema = pipe(
     object({
         token: pipe(string(), minLength(1)),
+        useStaging: optional(boolean(), false),
         prefixes: array(string()),
         homeGuildId: string(),
         mode: picklist(["development", "production"]),
@@ -65,10 +90,13 @@ const ConfigSchema = pipe(
             manageableRoles: optional(array(string()), [])
         }),
 
-        gemini: enabledConfig({
-            apiKey: optionalString(),
-            allowedRoles: optional(array(string()), []),
-            bannedRoles: optional(array(string()), [])
+        knownIssues: enabledConfig({
+            knownIssuesForumId: optionalString()
+        }),
+
+        submissionPass: enabledConfig({
+            categoryId: optionalString(),
+            passRoleId: optionalString()
         }),
 
         modmail: enabledConfig({
@@ -80,13 +108,22 @@ const ConfigSchema = pipe(
 
         httpServer: enabledConfig({
             port: optional(pipe(number(), integer(), minValue(1), maxValue(65535)), 8152),
-            domain: optionalString()
+            domain: pipe(
+                optionalString(),
+                transform(url => url?.replace(/\/$/, ""))
+            )
         }),
 
         githubLinking: enabledConfig({
             clientId: optionalString(),
             clientSecret: optionalString(),
             pat: optionalString()
+        }),
+
+        adventOfCode: enabledConfig({
+            cookie: optionalString(),
+            channelId: optionalString(),
+            leaderboardUrl: optionalString()
         }),
 
         reporter: enabledConfig({
@@ -98,17 +135,34 @@ const ConfigSchema = pipe(
             canaryMessageId: optionalString()
         }),
 
-        updateTracker: enabledConfig({
-            api: optionalString(),
-            logChannelId: optionalString()
-        }, {
-            android: optional(boolean(), false),
-            appstore: optional(boolean(), false),
-            testflight: optional(boolean(), false),
-            phoenix: optional(boolean(), false),
-            phoenixChannelId: optionalString(),
-            // without it the tracker only polls
-            webhookSecret: optionalString()
+        updateTracker: enabledConfig(
+            {
+                api: optionalString(),
+                logChannelId: optionalString()
+            },
+            {
+                android: optional(boolean(), false),
+                appstore: optional(boolean(), false),
+                testflight: optional(boolean(), false),
+                phoenix: optional(boolean(), false),
+                phoenixChannelId: optionalString(),
+                // without it the tracker only polls
+                webhookSecret: optionalString()
+            }
+        ),
+
+        googleProxy: object({
+            url: optionalString(),
+            secret: optionalString()
+        }),
+
+        wolfram: object({
+            appId: optionalString()
+        }),
+
+        xp: object({
+            eligibleCategories: optional(array(string()), []),
+            rewards: optional(record(string(), string()), {})
         })
     }),
     check(
@@ -122,14 +176,14 @@ function loadConfig(): InferOutput<typeof ConfigSchema> {
     try {
         contents = readFileSync(configPath, "utf-8");
     } catch {
-        throw new Error(`Failed to read config at ${configPath}. Copy config.example.toml to config.toml and fill it out.`);
+        throw new Error(
+            `Failed to read config at ${configPath}. Copy config.example.toml to config.toml and fill it out.`
+        );
     }
 
     const result = safeParse(ConfigSchema, parseToml(contents));
     if (!result.success) {
-        const issues = result.issues
-            .map(issue => `${getDotPath(issue) ?? "<root>"}: ${issue.message}`)
-            .join("\n");
+        const issues = result.issues.map(issue => `${getDotPath(issue) ?? "<root>"}: ${issue.message}`).join("\n");
 
         throw new Error(`Invalid config at ${configPath}:\n${issues}`);
     }

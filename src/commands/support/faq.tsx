@@ -1,34 +1,42 @@
-import { EmbedOptions, User } from "oceanic.js";
-import { TextDisplay } from "~components";
+import {
+    CreateMessageOptions,
+    GuildComponentSelectMenuInteraction,
+    InteractionTypes,
+    MessageFlags,
+    SeparatorSpacingSize,
+    User
+} from "oceanic.js";
+import {
+    ActionRow,
+    ComponentMessage,
+    Container,
+    Separator,
+    StringOption,
+    StringSelect,
+    TextDisplay
+} from "~components";
 
 import { defineCommand } from "~/Commands";
-import { EQUICORD_SITE, SUPPORT_ALLOWED_CHANNELS } from "~/constants";
-import { makeCachedJsonFetch } from "~/util/fetch";
+import { Emoji, SUPPORT_ALLOWED_CHANNELS } from "~/constants";
+import { handleInteraction } from "~/SlashCommands";
+import { Faq, fetchFaq } from "~/util/faq";
 import { run, silently } from "~/util/functions";
+import { paginators } from "~/util/Paginator";
 import { PaginatorCv2 } from "~/util/PaginatorCv2";
 import { toInlineCode } from "~/util/text";
 
-interface Faq {
-    question: string;
-    answer: string;
-    tags: string[];
-}
+export function buildFaqComponents(faq: Faq, invoker: User, options: CreateMessageOptions): CreateMessageOptions {
+    return (
+        <ComponentMessage {...options}>
+            <Container accentColor={0xdd7878}>
+                <TextDisplay># {faq.question}</TextDisplay>
+                <TextDisplay>{faq.answer}</TextDisplay>
 
-export const fetchFaq = makeCachedJsonFetch<Faq[]>(EQUICORD_SITE + "/faq.json");
-
-export function buildFaqEmbed(faq: Faq, invoker: User): EmbedOptions {
-    return {
-        title: faq.question,
-        description:
-            faq.answer
-                // temporarily replace newlines inside codeblocks with a placeholder, so the second replace
-                // doesn't remove them
-                .replace(/```.+?```/gs, m => m.replaceAll("\n", "%NEWLINE%"))
-                .replace(/(?<!\n)\n(?![\n\-*])/g, "")
-                .replaceAll("%NEWLINE%", "\n"),
-        color: 0x565656,
-        footer: { text: `Auto-response invoked by ${invoker.tag}` },
-    };
+                <Separator spacing={SeparatorSpacingSize.SMALL} />
+                <TextDisplay>-# Auto-response invoked by {invoker.tag}</TextDisplay>
+            </Container>
+        </ComponentMessage>
+    );
 }
 
 defineCommand({
@@ -49,42 +57,64 @@ defineCommand({
             if (!isNaN(idx)) return faq[idx - 1];
 
             query = query.toLowerCase();
-            return faq.find(f =>
-                f.tags.includes(query) ||
-                f.question.toLowerCase().includes(query)
-            );
+            return faq.find(f => f.tags.includes(query) || f.question.toLowerCase().includes(query));
         });
 
         if (match) {
             const isReply = !!msg.referencedMessage;
             if (isReply) silently(msg.delete());
 
-            return createMessage({
-                messageReference: { messageID: msg.referencedMessage?.id ?? msg.id },
-                allowedMentions: { repliedUser: isReply },
-                embeds: [buildFaqEmbed(match, msg.author)],
-            });
+            return createMessage(
+                buildFaqComponents(match, msg.author, {
+                    messageReference: { messageID: msg.referencedMessage?.id ?? msg.id },
+                    allowedMentions: { repliedUser: isReply }
+                })
+            );
         }
 
-        const paginator = new PaginatorCv2<Faq>(
-            "FAQ Tags",
-            faq,
-            1,
-            async ([data], page) => {
-                return (
-                    <TextDisplay>
-                        {data.answer}
-                        <br />
-                        -# Tags: {data.tags.map(toInlineCode).join(", ")}
-                    </TextDisplay>
-                );
-            }
-        );
+        const paginator = new PaginatorCv2<Faq>("FAQ Tags", faq, 1, async ([data], page) => {
+            return (
+                <TextDisplay>
+                    {data.answer}
+                    <br />
+                    -# Tags: {data.tags.map(toInlineCode).join(", ")}
+                </TextDisplay>
+            );
+        });
         paginator.getTitle = page => faq[page].question;
         paginator.renderTableOfContents = async pageCount => {
-            return faq.map((faq, i) => `${i + 1}. ${faq.question}`).join("\n");
+            return (
+                <>
+                    <TextDisplay>{faq.map((faq, i) => `${i + 1}. ${faq.question}`).join("\n")}</TextDisplay>
+                    <ActionRow>
+                        <StringSelect customID={`faq:select:${paginator.id}`} placeholder="Select a question">
+                            {faq.map((faq, idx) => (
+                                <StringOption label={faq.question} value={String(idx)} />
+                            ))}
+                        </StringSelect>
+                    </ActionRow>
+                </>
+            );
         };
 
         await paginator.create(msg);
-    },
+    }
+});
+
+handleInteraction({
+    type: InteractionTypes.MESSAGE_COMPONENT,
+    isMatch: i => i.data.customID.startsWith("faq:select:"),
+    async handle(interaction) {
+        const [, , id] = interaction.data.customID.split(":");
+        const paginator = paginators.get(id);
+        if (!paginator) return;
+
+        if (interaction.user.id !== paginator.userId)
+            return interaction.reply({
+                content: `This select menu is not for you! ${Emoji.Anger}`,
+                flags: MessageFlags.EPHEMERAL
+            });
+
+        paginator.navigateTo(Number((interaction as GuildComponentSelectMenuInteraction).data.values.getStrings()[0]));
+    }
 });

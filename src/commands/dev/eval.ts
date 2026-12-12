@@ -1,4 +1,3 @@
-
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { AnsiBackgroundColor, ansiFormatText, AnsiTextColor } from "~/util/ansiFormat";
@@ -9,15 +8,17 @@ import { countOccurrences, toCodeblock, truncateString } from "~/util/text";
 
 function makeFakeConsole() {
     const lines = [] as string[];
-    const makeLog = (color?: AnsiBackgroundColor | AnsiTextColor) => (...things: string[]) => {
-        lines.push(
-            ...things
-                .map(x => inspect(x, { getters: true }))
-                .join(" ")
-                .split("\n")
-                .map(line => color ? ansiFormatText(line, color) : line)
-        );
-    };
+    const makeLog =
+        (color?: AnsiBackgroundColor | AnsiTextColor) =>
+        (...things: string[]) => {
+            lines.push(
+                ...things
+                    .map(x => inspect(x, { getters: true }))
+                    .join(" ")
+                    .split("\n")
+                    .map(line => (color ? ansiFormatText(line, color) : line))
+            );
+        };
 
     return {
         _lines: lines,
@@ -25,18 +26,20 @@ function makeFakeConsole() {
         info: makeLog(AnsiTextColor.Cyan),
         warn: makeLog(AnsiTextColor.Yellow),
         error: makeLog(AnsiTextColor.Red),
-        debug: makeLog(AnsiTextColor.Gray),
+        debug: makeLog(AnsiTextColor.Gray)
     };
 }
 
 const toRedact = [
     Config.token,
-    Config.gemini.apiKey,
+    Config.googleProxy.secret,
     Config.githubLinking.clientSecret,
     Config.githubLinking.pat,
     Config.reporter.pat,
-    Config.reporter.webhookSecret
-];
+    Config.reporter.webhookSecret,
+    Config.adventOfCode.cookie,
+    Config.wolfram.appId
+].filter(Boolean);
 
 function redactCredentials(str: string) {
     for (const secret of toRedact) {
@@ -52,9 +55,7 @@ function redactPaths(str) {
     const homeDir = process.env.HOME || process.env.USERPROFILE;
     const projectDir = __dirname;
 
-    return str
-        .replaceAll(homeDir, "~")
-        .replaceAll(projectDir, "equibot");
+    return str.replaceAll(homeDir, "~").replaceAll(projectDir, "equibot");
 }
 
 defineCommand({
@@ -83,10 +84,12 @@ defineCommand({
         let script = code.replace(/(^`{3}(js|javascript)?|`{3}$)/g, "");
         if (script.includes("await")) script = `(async () => { ${script} })()`;
 
-        void silently(logBotAuditAction(
-            `**eval** executed by ${msg.author.tag} (${msg.author.id})\n`
-            + toCodeblock(truncateString(redactCredentials(script), 1800), "js")
-        ));
+        void silently(
+            logBotAuditAction(
+                `**eval** executed by ${msg.author.tag} (${msg.author.id})\n` +
+                    toCodeblock(truncateString(redactCredentials(script), 1800), "js")
+            )
+        );
 
         try {
             var result = await eval(script);

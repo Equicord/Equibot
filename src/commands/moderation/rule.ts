@@ -10,7 +10,10 @@ import { Vaius } from "~/Vaius";
 const fetchRules = ttlLazy(async () => {
     const messages = await Vaius.rest.channels.getMessages(Config.rulesChannelId, { limit: 2 });
 
-    const fullContent = messages.reverse().map(m => m.content).join("\n\n");
+    const fullContent = messages
+        .reverse()
+        .map(m => m.content)
+        .join("\n\n");
 
     return fullContent
         .split(/(?=\*\*\d+\\\.)/)
@@ -22,7 +25,10 @@ const fetchRules = ttlLazy(async () => {
             const number = Number(title.match(/^(\d+)/)?.[1]);
             if (!number) return null;
 
-            const description = block.split("\n").slice(1).join("\n")
+            const description = block
+                .split("\n")
+                .slice(1)
+                .join("\n")
                 .replace(/\n?#{1,6}\s+.+/g, "")
                 .trim();
 
@@ -54,21 +60,24 @@ defineCommand({
             return [rule];
         });
 
-        if (!results.length || !results.every(isNonNullish))
-            return react(Emoji.QuestionMark);
+        if (!results.length || !results.every(isNonNullish)) return react(Emoji.QuestionMark);
 
         const isReply = !!msg.referencedMessage;
 
         const options = run(() => {
-            const footer = isReply ? { text: `Auto-response invoked by ${msg.author.tag.replaceAll("_", "\\_")}` } : undefined;
+            const footer = isReply
+                ? { text: `Auto-response invoked by ${msg.author.tag.replaceAll("_", "\\_")}` }
+                : undefined;
 
             if (results.length > 3) {
                 return {
-                    embeds: [{
-                        description: `Please read the rules -> <#${Config.rulesChannelId}>`,
-                        color: 0x5865F2,
-                        footer
-                    }]
+                    embeds: [
+                        {
+                            description: `Please read the rules -> <#${Config.rulesChannelId}>`,
+                            color: 0x5865f2,
+                            footer
+                        }
+                    ]
                 };
             }
 
@@ -76,7 +85,7 @@ defineCommand({
                 embeds: results.map((r, i) => ({
                     title: `Rule ${r.title}`,
                     description: r.description,
-                    color: 0x5865F2,
+                    color: 0x5865f2,
                     footer: i === results.length - 1 ? footer : undefined
                 }))
             };
@@ -87,7 +96,7 @@ defineCommand({
 
             return msg.channel.createMessage({
                 messageReference: {
-                    messageID: msg.referencedMessage?.id ?? msg.id,
+                    messageID: msg.referencedMessage?.id ?? msg.id
                 },
                 allowedMentions: { repliedUser: isReply },
                 ...options
@@ -95,5 +104,5 @@ defineCommand({
         }
 
         reply(options);
-    },
+    }
 });

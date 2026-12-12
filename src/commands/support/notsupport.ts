@@ -1,6 +1,7 @@
+import { join } from "path";
+
 import { createCanvas, GlobalFonts, Image, loadImage } from "@napi-rs/canvas";
 import { AnyGuildChannel } from "oceanic.js";
-import { join } from "path";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
@@ -39,8 +40,7 @@ defineCommand({
         let caption = captionElements.join(" ");
         if (channelId) {
             const id = channelId.match(/\d+/)?.[0] || "";
-            const customChannel: AnyGuildChannel | undefined =
-                msg.guild.channels.get(id) ?? msg.guild.threads.get(id);
+            const customChannel: AnyGuildChannel | undefined = msg.guild.channels.get(id) ?? msg.guild.threads.get(id);
 
             if (customChannel) {
                 channel = customChannel;
@@ -148,7 +148,6 @@ function draw(channels: Channels) {
 
     return canvas.toBuffer("image/png");
 }
-
 
 async function drawNotSupportImage(channels: Channels) {
     if (!img) {

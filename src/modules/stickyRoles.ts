@@ -8,25 +8,20 @@ import { isNonNullish } from "~/util/guards";
 import { Vaius } from "~/Vaius";
 
 const ignoreRoles = new Set([
-    "1267567672233689130", // Server Booster
+    "1267567672233689130" // Server Booster
 ]);
 
-const shouldIgnoreRole = (roleId: string, guild: Guild) => ignoreRoles.has(roleId) || !!guild.roles.get(roleId)?.managed;
+const shouldIgnoreRole = (roleId: string, guild: Guild) =>
+    ignoreRoles.has(roleId) || !!guild.roles.get(roleId)?.managed;
 
 Vaius.on("guildMemberAdd", async member => {
     if (member.guild.id !== Config.homeGuildId) return;
 
-    const sticky = await db
-        .selectFrom("stickyroles")
-        .select("roleids")
-        .where("id", "=", member.id)
-        .executeTakeFirst();
+    const sticky = await db.selectFrom("stickyroles").select("roleids").where("id", "=", member.id).executeTakeFirst();
 
     if (!sticky) return;
 
-    const roles = sticky.roleids
-        .split(",")
-        .filter(roleId => !shouldIgnoreRole(roleId, member.guild));
+    const roles = sticky.roleids.split(",").filter(roleId => !shouldIgnoreRole(roleId, member.guild));
 
     await member.edit({ roles, reason: "Sticky Roles" });
 });
@@ -35,19 +30,15 @@ Vaius.on("guildAuditLogEntryCreate", async (maybeUncachedGuild, entry) => {
     if (maybeUncachedGuild.id !== Config.homeGuildId) return;
     if (entry.actionType !== AuditLogActionTypes.MEMBER_ROLE_UPDATE || !entry.targetID) return;
 
-    const guild = maybeUncachedGuild instanceof Guild
-        ? maybeUncachedGuild
-        : Vaius.guilds.get(maybeUncachedGuild.id)!;
+    const guild = maybeUncachedGuild instanceof Guild ? maybeUncachedGuild : Vaius.guilds.get(maybeUncachedGuild.id)!;
 
-    const member = entry.targetID && await guild.getMember(entry.targetID).catch(() => null);
+    const member = entry.targetID && (await guild.getMember(entry.targetID).catch(() => null));
     if (!member) return;
 
-    const roleids = member.roles
-        .filter(roleId => !shouldIgnoreRole(roleId, guild));
+    const roleids = member.roles.filter(roleId => !shouldIgnoreRole(roleId, guild));
 
     if (roleids.length === 0) {
-        if (entry.changes!.some(c => c.key === "$remove"))
-            await removeStickyRoles(entry.targetID);
+        if (entry.changes!.some(c => c.key === "$remove")) await removeStickyRoles(entry.targetID);
     } else {
         await db
             .insertInto("stickyroles")
@@ -55,9 +46,8 @@ Vaius.on("guildAuditLogEntryCreate", async (maybeUncachedGuild, entry) => {
                 id: entry.targetID,
                 roleids: roleids.join(",")
             })
-            .onConflict(oc => oc
-                .column("id")
-                .doUpdateSet({
+            .onConflict(oc =>
+                oc.column("id").doUpdateSet({
                     roleids: eb => eb.ref("excluded.roleids")
                 })
             )
@@ -80,7 +70,7 @@ defineCommand({
             .map(m => {
                 const roles = m.roles.filter(roleId => !shouldIgnoreRole(roleId, msg.guild));
                 if (!roles.length) return null;
-                return ({ id: m.id, roleids: roles.join(",") });
+                return { id: m.id, roleids: roles.join(",") };
             })
             .filter(isNonNullish);
 
@@ -88,12 +78,9 @@ defineCommand({
         await db.insertInto("stickyroles").values(rows).execute();
 
         await reply(msg, { content: `Saved ${rows.length} users' roles!` });
-    },
+    }
 });
 
 export function removeStickyRoles(memberId: string) {
-    return db
-        .deleteFrom("stickyroles")
-        .where("id", "=", memberId)
-        .execute();
+    return db.deleteFrom("stickyroles").where("id", "=", memberId).execute();
 }

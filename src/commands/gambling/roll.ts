@@ -1,8 +1,9 @@
+import { CommandIntegerOption } from "~components";
+
 import { defineCommand } from "~/Commands";
 import { Emoji } from "~/constants";
 import { registerChatInputCommand } from "~/SlashCommands";
 import { randomInt } from "~/util/random";
-import { CommandIntegerOption } from "~components";
 
 const dieNames = ["d4", "d6", "d8", "d10", "d12", "d20"];
 
@@ -35,9 +36,7 @@ registerChatInputCommand(
     {
         name: "roll",
         description: "Roll a die",
-        options: [
-            CommandIntegerOption({ name: "sides", description: "Number of sides (default: 6)", minValue: 1 })
-        ]
+        options: [CommandIntegerOption({ name: "sides", description: "Number of sides (default: 6)", minValue: 1 })]
     },
     {
         handle(interaction) {

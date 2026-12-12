@@ -1,11 +1,23 @@
-import { AnyTextableChannel, ComponentInteraction, ComponentTypes, InteractionTypes, MessageFlags, SelectMenuTypes } from "oceanic.js";
+import {
+    AnyTextableChannel,
+    ComponentInteraction,
+    ComponentTypes,
+    InteractionTypes,
+    MessageFlags,
+    SelectMenuTypes
+} from "oceanic.js";
 
 import { handleInteraction, registerMessageCommand } from "~/SlashCommands";
+import { fetchFaq } from "~/util/faq";
 
+import { buildFaqComponents } from "./faq";
+import { buildIssueEmbed, findThreads } from "./knownIssues";
 import { SupportInstructions, SupportTagList } from "./support";
 
 const enum Commands {
     Support = "Send Support Tag",
+    Faq = "Send FAQ Tag",
+    Issue = "Send Known Issue"
 }
 
 registerMessageCommand({
@@ -20,14 +32,82 @@ registerMessageCommand({
 
         await interaction.createMessage({
             flags: MessageFlags.EPHEMERAL,
-            components: [{
-                type: ComponentTypes.ACTION_ROW,
-                components: [{
-                    type: ComponentTypes.STRING_SELECT,
-                    customID: `${Commands.Support}:${interaction.data.targetID}`,
-                    options
-                }]
-            }]
+            components: [
+                {
+                    type: ComponentTypes.ACTION_ROW,
+                    components: [
+                        {
+                            type: ComponentTypes.STRING_SELECT,
+                            customID: `${Commands.Support}:${interaction.data.targetID}`,
+                            options
+                        }
+                    ]
+                }
+            ]
+        });
+    }
+});
+
+registerMessageCommand({
+    name: Commands.Faq,
+    homeGuildOnly: true,
+    async handle(interaction) {
+        const [_, faqs] = await Promise.all([interaction.defer(MessageFlags.EPHEMERAL), fetchFaq()]);
+        const options = faqs.map(f => ({
+            value: f.question,
+            label: f.question
+        }));
+
+        await interaction.createFollowup({
+            flags: MessageFlags.EPHEMERAL,
+            components: [
+                {
+                    type: ComponentTypes.ACTION_ROW,
+                    components: [
+                        {
+                            type: ComponentTypes.STRING_SELECT,
+                            customID: `${Commands.Faq}:${interaction.data.targetID}`,
+                            options
+                        }
+                    ]
+                }
+            ]
+        });
+    }
+});
+
+registerMessageCommand({
+    name: Commands.Issue,
+    homeGuildOnly: true,
+    async handle(interaction) {
+        const [_, issues] = await Promise.all([
+            interaction.defer(MessageFlags.EPHEMERAL),
+            findThreads(interaction.client)
+        ]);
+
+        if (!issues?.length) {
+            return interaction.createFollowup({ content: "No issues found.", flags: MessageFlags.EPHEMERAL });
+        }
+
+        const options = issues.map(({ name }) => ({
+            value: name,
+            label: name
+        }));
+
+        await interaction.createFollowup({
+            flags: MessageFlags.EPHEMERAL,
+            components: [
+                {
+                    type: ComponentTypes.ACTION_ROW,
+                    components: [
+                        {
+                            type: ComponentTypes.STRING_SELECT,
+                            customID: `${Commands.Issue}:${interaction.data.targetID}`,
+                            options
+                        }
+                    ]
+                }
+            ]
         });
     }
 });
@@ -35,9 +115,10 @@ registerMessageCommand({
 handleInteraction({
     type: InteractionTypes.MESSAGE_COMPONENT,
     isMatch: i =>
-        i.data.componentType === ComponentTypes.STRING_SELECT && (
-            i.data.customID.startsWith(Commands.Support + ":")
-        ),
+        i.data.componentType === ComponentTypes.STRING_SELECT &&
+        (i.data.customID.startsWith(Commands.Support + ":") ||
+            i.data.customID.startsWith(Commands.Faq + ":") ||
+            i.data.customID.startsWith(Commands.Issue + ":")),
     async handle(interaction: ComponentInteraction<SelectMenuTypes, AnyTextableChannel>) {
         const [command, targetId] = interaction.data.customID.split(":");
         if (!command || !targetId) return;
@@ -58,15 +139,39 @@ handleInteraction({
                 case Commands.Support:
                     await interaction.channel.createMessage({
                         ...replyOptions,
-                        content: SupportInstructions[choice].content + `\n\n-# Auto-response invoked by ${interaction.user.mention}`
+                        content:
+                            SupportInstructions[choice].content +
+                            `\n\n-# Auto-response invoked by ${interaction.user.mention}`
                     });
                     await defer;
+                    break;
+                case Commands.Faq:
+                    const faq = await fetchFaq().then(faqs => faqs.find(f => f.question === choice));
+                    if (!faq) throw new Error("Unmatched faq question: " + choice);
+
+                    await interaction.channel.createMessage(buildFaqComponents(faq, interaction.user, replyOptions));
+                    break;
+                case Commands.Issue:
+                    const threads = await findThreads(interaction.client);
+                    if (!threads)
+                        return interaction.createFollowup({
+                            content: "I can't find any posts :d",
+                            flags: MessageFlags.EPHEMERAL
+                        });
+
+                    const issue = threads.find(t => t.name === choice);
+
+                    if (!issue) throw new Error("Unmatched issue name: " + choice);
+
+                    await interaction.channel.createMessage({
+                        ...replyOptions,
+                        embeds: [await buildIssueEmbed(issue, interaction.user, interaction.guildID!)]
+                    });
                     break;
                 default:
                     followUp = "uh oh";
                     break;
             }
-
         } catch (e) {
             followUp = "Something exploded :(";
             throw e;
@@ -74,8 +179,7 @@ handleInteraction({
             await interaction.deleteFollowup(interaction.message.id);
             await defer;
             const res = await interaction.createFollowup({ content: followUp, flags: MessageFlags.EPHEMERAL });
-            if (followUp === FOLLOWUP_OKAY)
-                await res.deleteMessage();
+            if (followUp === FOLLOWUP_OKAY) await res.deleteMessage();
         }
     }
 });

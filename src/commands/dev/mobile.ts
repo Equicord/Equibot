@@ -15,5 +15,5 @@ defineCommand({
         if (android) await checkAndroid(true, msg.channelID);
         if (appstore) await checkAppStore(true, msg.channelID);
         if (testflight) await checkTestFlight(true, msg.channelID);
-    },
+    }
 });

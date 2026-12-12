@@ -1,8 +1,10 @@
+import { ComponentMessage, Container, MediaGallery, MediaGalleryItem, TextDisplay } from "~components";
+
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { drawRoleIcon } from "~/modules/regularCotd";
 import { toHexColorString } from "~/util/text";
-import { ComponentMessage, Container, MediaGallery, MediaGalleryItem, TextDisplay } from "~components";
+
 import { Role, ROLE_ALIASES } from "../moderation/reroll";
 
 defineCommand({
@@ -30,7 +32,9 @@ defineCommand({
         return reply(
             <ComponentMessage attachments={[]} files={[{ name: "duck.png", contents: image }]}>
                 <Container accentColor={parseInt(color.slice(1), 16)}>
-                    <TextDisplay>### Current {role} color of the day: {label}</TextDisplay>
+                    <TextDisplay>
+                        ### Current {role} color of the day: {label}
+                    </TextDisplay>
                     <MediaGallery>
                         <MediaGalleryItem url="attachment://duck.png" />
                     </MediaGallery>

@@ -1,6 +1,7 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { decompressFrames, parseGIF } from "gifuct-js";
 import { AnyTextableGuildChannel, Message } from "oceanic.js";
+
 import Config from "~/config";
 import { Emoji } from "~/constants";
 import { fetchBuffer } from "~/util/fetch";
@@ -15,7 +16,9 @@ function extractFrames(gifBuffer: Buffer): Buffer[] {
 
     if (frames.length === 0) return [];
 
-    const { dims: { width, height } } = frames[0];
+    const {
+        dims: { width, height }
+    } = frames[0];
 
     const canvas = createCanvas(width, height);
     const ctx = canvas.getContext("2d");
@@ -69,7 +72,9 @@ export async function moderateNSFW(msg: Message<AnyTextableGuildChannel>): Promi
                 const frames = extractFrames(buf);
                 for (const frameBuf of frames) {
                     const results = await detectNSFW(frameBuf);
-                    const nsfwResult = results.find(r => isNSFWLabel(r.label) && r.score > Config.moderation.nsfwConfidenceThreshold);
+                    const nsfwResult = results.find(
+                        r => isNSFWLabel(r.label) && r.score > Config.moderation.nsfwConfidenceThreshold
+                    );
                     if (nsfwResult) {
                         flaggedAttachment = frameBuf;
                         break;
@@ -77,7 +82,9 @@ export async function moderateNSFW(msg: Message<AnyTextableGuildChannel>): Promi
                 }
             } else {
                 const results = await detectNSFW(buf);
-                const nsfwResult = results.find(r => isNSFWLabel(r.label) && r.score > Config.moderation.nsfwConfidenceThreshold);
+                const nsfwResult = results.find(
+                    r => isNSFWLabel(r.label) && r.score > Config.moderation.nsfwConfidenceThreshold
+                );
                 if (nsfwResult) {
                     flaggedAttachment = buf;
                 }
@@ -94,21 +101,25 @@ export async function moderateNSFW(msg: Message<AnyTextableGuildChannel>): Promi
 
     silently(msg.delete("NSFW image"));
 
-    silently(msg.guild.editMember(msg.author.id, {
-        communicationDisabledUntil: until(Config.moderation.nsfwTimeoutDuration),
-        reason: "Posted NSFW image"
-    }));
+    silently(
+        msg.guild.editMember(msg.author.id, {
+            communicationDisabledUntil: until(Config.moderation.nsfwTimeoutDuration),
+            reason: "Posted NSFW image"
+        })
+    );
 
     logAutoModAction({
         content: `${Emoji.Boot} ${msg.member.mention} posted an NSFW image in ${msg.channel.mention} and has been timed out for ${formatDuration(Config.moderation.nsfwTimeoutDuration)}`,
         files: [{ contents: flaggedAttachment, name: "flagged.png" }],
-        embeds: [{
-            author: {
-                name: msg.member.tag,
-                iconURL: msg.member.avatarURL()
-            },
-            image: { url: "attachment://flagged.png" }
-        }]
+        embeds: [
+            {
+                author: {
+                    name: msg.member.tag,
+                    iconURL: msg.member.avatarURL()
+                },
+                image: { url: "attachment://flagged.png" }
+            }
+        ]
     });
 
     return true;

@@ -1,8 +1,9 @@
-import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { readFile } from "fs/promises";
 import { join } from "path";
-import Config from "~/config";
 
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+
+import Config from "~/config";
 import { ASSET_DIR } from "~/constants";
 import { daily } from "~/util/daily";
 import { getHomeGuild } from "~/util/discord";
@@ -23,7 +24,9 @@ function shadeFrom(hex, lightnessShift) {
 
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    let h, s, l = (max + min) / 2;
+    let h,
+        s,
+        l = (max + min) / 2;
 
     if (max === min) {
         h = s = 0;
@@ -31,9 +34,15 @@ function shadeFrom(hex, lightnessShift) {
         const d = max - min;
         s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
         switch (max) {
-            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-            case g: h = (b - r) / d + 2; break;
-            case b: h = (r - g) / d + 4; break;
+            case r:
+                h = (g - b) / d + (g < b ? 6 : 0);
+                break;
+            case g:
+                h = (b - r) / d + 2;
+                break;
+            case b:
+                h = (r - g) / d + 4;
+                break;
         }
         h /= 6;
     }
@@ -60,7 +69,10 @@ function shadeFrom(hex, lightnessShift) {
         b2 = hue2rgb(p, q, h - 1 / 3);
     }
 
-    const toHex = x => Math.round(x * 255).toString(16).padStart(2, "0");
+    const toHex = x =>
+        Math.round(x * 255)
+            .toString(16)
+            .padStart(2, "0");
     return `#${toHex(r2)}${toHex(g2)}${toHex(b2)}`;
 }
 
@@ -77,7 +89,7 @@ export async function drawBlobCatCozy(color: string, size = 512) {
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
-        .replaceAll("\"", "&quot;")
+        .replaceAll('"', "&quot;")
         .replaceAll("'", "&#039;");
 
     const base = join(ASSET_DIR, "image-gen/regular-icon");
@@ -103,7 +115,7 @@ export async function drawRoleIcon(color: string, size = 512) {
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
-        .replaceAll("\"", "&quot;")
+        .replaceAll('"', "&quot;")
         .replaceAll("'", "&#039;");
 
     const base = join(ASSET_DIR, "image-gen/regular-icon");
@@ -128,14 +140,10 @@ export async function drawRoleIcon(color: string, size = 512) {
     return canvas.toBuffer("image/png");
 }
 
-
 export async function rerollCotd(inputHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
-        name: {
-            value: name,
-            closest_named_hex: hex
-        }
+        name: { value: name, closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
@@ -144,7 +152,7 @@ export async function rerollCotd(inputHex?: string) {
     await getHomeGuild()!.editRole(Config.roles.regular, {
         name: `cozy of the day (${name.toLowerCase()})`,
         colors: {
-            primaryColor: color,
+            primaryColor: color
         },
         icon,
         reason: "Rerolled color of the day"
@@ -156,16 +164,14 @@ export async function rerollCotd(inputHex?: string) {
 export async function rerollHelper(inputHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
-        name: {
-            closest_named_hex: hex
-        }
+        name: { closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
 
     await getHomeGuild()!.editRole(Config.roles.helper, {
         colors: {
-            primaryColor: color,
+            primaryColor: color
         },
         reason: "Rerolled color of the day"
     });
@@ -176,16 +182,14 @@ export async function rerollHelper(inputHex?: string) {
 export async function rerollDonor(inputHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
-        name: {
-            closest_named_hex: hex
-        }
+        name: { closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
 
     await getHomeGuild()!.editRole(Config.roles.donor, {
         colors: {
-            primaryColor: color,
+            primaryColor: color
         },
         reason: "Rerolled color of the day"
     });
@@ -196,23 +200,20 @@ export async function rerollDonor(inputHex?: string) {
 export async function rerollFriends(inputHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
-        name: {
-            closest_named_hex: hex
-        }
+        name: { closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
 
     await getHomeGuild()!.editRole(Config.roles.friends, {
         colors: {
-            primaryColor: color,
+            primaryColor: color
         },
         reason: "Rerolled color of the day"
     });
 
     return hexColor;
 }
-
 
 daily(rerollCotd);
 daily(rerollHelper);

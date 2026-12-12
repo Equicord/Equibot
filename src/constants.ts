@@ -2,6 +2,7 @@ import { mkdirSync } from "fs";
 import { join } from "path";
 
 import { makeConstants } from "~/util/objects";
+
 import Config from "./config";
 
 export const EQUICORD_SITE = "https://equicord.org";
@@ -12,14 +13,9 @@ mkdirSync(DATA_DIR, { recursive: true });
 
 export const PROD = Config.mode === "production";
 
-export const SUPPORT_ALLOWED_CHANNELS = [
-    Config.channels.support,
-    ...Config.channels.supportAllowedChannels
-];
+export const SUPPORT_ALLOWED_CHANNELS = [Config.channels.support, ...Config.channels.supportAllowedChannels];
 
-export const REGULAR_ROLES = [
-    Config.roles.regular
-];
+export const REGULAR_ROLES = [Config.roles.regular];
 
 export const MANAGEABLE_ROLES = [
     Config.roles.donor,
@@ -81,7 +77,7 @@ export const Emoji = makeConstants({
 
     Die: "🎲",
     Coin: "🪙",
-    Earth: "🌍",
+    Earth: "🌍"
 });
 
 export const ZWSP = "\u200B";
@@ -90,5 +86,5 @@ export const Colors = makeConstants({
     Pink: 0xffb3ba,
     Green: 0xbaffc9,
     Red: 0xff6961,
-    Banana: 0xffffba,
+    Banana: 0xffffba
 });

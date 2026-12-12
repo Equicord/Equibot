@@ -1,4 +1,5 @@
 import { CreateMessageOptions } from "oceanic.js";
+
 import Config from "~/config";
 import { Vaius } from "~/Vaius";
 
@@ -21,7 +22,14 @@ export const logAutoModAction = makeLogger(Config.channels.autoModLog);
 export const logBotAuditAction = makeLogger(Config.channels.botAuditLog);
 export const logModerationAction = makeLogger(Config.channels.modLog);
 
-export function logBadgeAction(type: string, user: { mention: string; }, badge: { tooltip: string; badge: string; }, editedBadge?: { tooltip: string; badge: string; }, newUser?: { mention: string; }, file?: { name: string, contents: Buffer<ArrayBuffer>; }) {
+export function logBadgeAction(
+    type: string,
+    user: { mention: string },
+    badge: { tooltip: string; badge: string },
+    editedBadge?: { tooltip: string; badge: string },
+    newUser?: { mention: string },
+    file?: { name: string; contents: Buffer<ArrayBuffer> }
+) {
     if (!Config.channels.botAuditLog) return;
 
     let message = `${type} badge:\nUser: ${user.mention}\nTooltip: ${badge.tooltip}\nUrl: ${badge.badge}`;
@@ -37,10 +45,12 @@ export function logBadgeAction(type: string, user: { mention: string; }, badge: 
     const options: any = { content: message };
 
     if (file) {
-        options.files = [{
-            name: file.name,
-            contents: file.contents
-        }];
+        options.files = [
+            {
+                name: file.name,
+                contents: file.contents
+            }
+        ];
     }
 
     Vaius.rest.channels.createMessage(Config.channels.autoModLog, options);
