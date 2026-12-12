@@ -16,12 +16,15 @@ const fetchRules = ttlLazy(async () => {
         .join("\n\n");
 
     return fullContent
-        .split(/(?=\*\*\d+\\\.)/)
+        .split(/(?=\*\*\d+\\?\.)/)
         .map(block => {
             const firstLine = block.split("\n")[0];
-            if (!firstLine.match(/^\*\*\d+\\\./)) return null;
+            if (!firstLine.match(/^\*\*\d+\\?\./)) return null;
 
-            const title = firstLine.replace(/\*\*/g, "").trim();
+            const title = firstLine
+                .replace(/\*\*/g, "")
+                .replace(/^(\d+)\\\./, "$1.")
+                .trim();
             const number = Number(title.match(/^(\d+)/)?.[1]);
             if (!number) return null;
 
