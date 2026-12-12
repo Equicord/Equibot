@@ -29,6 +29,7 @@ interface BotState {
     restartData?: {
         channelId: string;
         messageId: string;
+        completionMessage?: string;
         stickyStates: Record<string, string>;
     };
 }

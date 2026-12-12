@@ -35,12 +35,12 @@ Vaius.once("ready", async () => {
     );
 
     if (BotState.restartData) {
-        const { channelId, messageId } = BotState.restartData;
+        const { channelId, messageId, completionMessage = "haiiii :3" } = BotState.restartData;
         delete BotState.restartData;
 
         await Vaius.rest.channels
-            .editMessage(channelId, messageId, { content: "hiiii :3" })
-            .catch(() => Vaius.rest.channels.createMessage(channelId, { content: "hiiii :3" }));
+            .editMessage(channelId, messageId, { content: completionMessage })
+            .catch(() => Vaius.rest.channels.createMessage(channelId, { content: completionMessage }));
     }
 });
 

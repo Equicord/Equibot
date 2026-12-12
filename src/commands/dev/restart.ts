@@ -2,10 +2,11 @@ import { defineCommand } from "~/Commands";
 import { BotState } from "~/db/botState";
 import { backupStickyStates } from "~/modules/sticky";
 
-export async function restart(channelId: string, messageId: string) {
+export async function restart(channelId: string, messageId: string, completionMessage = "haiiii :3") {
     BotState.restartData = {
         channelId,
         messageId,
+        completionMessage,
         stickyStates: backupStickyStates()
     };
 
