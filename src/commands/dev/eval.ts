@@ -38,6 +38,7 @@ const toRedact = [
     Config.reporter.pat,
     Config.reporter.webhookSecret,
     Config.adventOfCode.cookie,
+    Config.deploy.token,
     Config.wolfram.appId
 ].filter(Boolean);
 

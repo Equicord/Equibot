@@ -1,11 +1,13 @@
 import { execSync } from "child_process";
 
 import { defineCommand } from "~/Commands";
+import Config from "~/config";
 import { toCodeblock } from "~/util/text";
 
 import { restart } from "./restart";
 
-const IN_CONTAINER = !!process.env.VENBOT_CONTAINER || !!process.env.KUBERNETES_SERVICE_HOST;
+const IN_CONTAINER = !!process.env.VENBOT_CONTAINER;
+const { deploy } = Config;
 
 defineCommand({
     name: "update",
@@ -14,7 +16,24 @@ defineCommand({
     usage: null,
     ownerOnly: true,
     async execute({ reply }) {
-        // systemd or kubernetes (imagePullPolicy: Always) pulls the new image before starting again
+        if (deploy.enabled) {
+            const res = await fetch(
+                `https://api.github.com/repos/${deploy.repo}/actions/workflows/${deploy.workflow}/dispatches`,
+                {
+                    method: "POST",
+                    headers: {
+                        Accept: "application/vnd.github+json",
+                        Authorization: `Bearer ${deploy.token}`
+                    },
+                    body: JSON.stringify({ ref: deploy.ref, inputs: { target: deploy.target } })
+                }
+            );
+            if (!res.ok) return reply("Failed to start the deploy: " + toCodeblock(await res.text(), ""));
+
+            return reply("Deploying...");
+        }
+
+        // The container's systemd service pulls and rebuilds the image before starting again
         if (IN_CONTAINER) {
             const m = await reply("Updating...");
             return restart(m.channelID, m.id);

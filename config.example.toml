@@ -145,6 +145,17 @@ stableMessageId = "1421025558682271844"
 # message id of the canary status message (must be in statusChannelId)
 canaryMessageId = "1421025557281243228"
 
+# the update command dispatches this GitHub Actions workflow instead of pulling
+[deploy]
+enabled = false
+# fine-grained token with Actions read and write on the repo
+token = ""
+# owner/name of the repo that has the workflow
+repo = ""
+workflow = "watch-and-deploy.yml"
+ref = "main"
+target = "equibot"
+
 [updateTracker]
 enabled = false
 android = false

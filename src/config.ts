@@ -135,6 +135,15 @@ const ConfigSchema = pipe(
             canaryMessageId: optionalString()
         }),
 
+        // the update command dispatches this GitHub Actions workflow instead of pulling
+        deploy: enabledConfig({
+            token: optionalString(),
+            repo: optionalString(),
+            workflow: optionalString(),
+            ref: optionalString(),
+            target: optionalString()
+        }),
+
         updateTracker: enabledConfig(
             {
                 api: optionalString(),
