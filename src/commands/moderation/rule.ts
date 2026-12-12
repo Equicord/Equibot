@@ -8,7 +8,10 @@ import { ttlLazy } from "~/util/lazy";
 import { Vaius } from "~/Vaius";
 
 const fetchRules = ttlLazy(async () => {
-    const messages = await Vaius.rest.channels.getMessages(Config.rulesChannelId, { limit: 2 });
+    const messages = await Vaius.rest.channels.getMessages(Config.rulesChannelId, {
+        limit: 2,
+        after: (BigInt(Config.rulesChannelId) - 1n).toString()
+    });
 
     const fullContent = messages
         .reverse()
