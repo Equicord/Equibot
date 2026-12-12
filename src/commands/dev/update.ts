@@ -4,7 +4,7 @@ import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { toCodeblock } from "~/util/text";
 
-import { restart } from "./restart";
+import { restart, setRestartData } from "./restart";
 
 const IN_CONTAINER = !!process.env.VENBOT_CONTAINER;
 const { deploy } = Config;
@@ -17,6 +17,7 @@ defineCommand({
     ownerOnly: true,
     async execute({ reply }) {
         if (deploy.enabled) {
+            const m = await reply("Deploying...");
             const res = await fetch(
                 `https://api.github.com/repos/${deploy.repo}/actions/workflows/${deploy.workflow}/dispatches`,
                 {
@@ -30,7 +31,8 @@ defineCommand({
             );
             if (!res.ok) return reply("Failed to start the deploy: " + toCodeblock(await res.text(), ""));
 
-            return reply("Deploying...");
+            setRestartData(m.channelID, m.id, "IM ALIVE!!!!!");
+            return;
         }
 
         // The container's systemd service pulls and rebuilds the image before starting again
