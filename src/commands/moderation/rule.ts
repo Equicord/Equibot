@@ -15,13 +15,26 @@ const fetchRules = ttlLazy(async () => {
         .map(m => m.content)
         .join("\n\n");
 
-    return [...fullContent.matchAll(/\*\*(\d+)\.\s*(.+?)\*\*([\s\S]*?)(?=\n\s*(?:\*\*\d+\.|#{1,6}\s)|$)/g)].map(
-        ([, number, title, description]) => ({
-            number: Number(number),
-            title: title.trim(),
-            description: description.trim()
+    return fullContent
+        .split(/(?=\*\*\d+\\\.)/)
+        .map(block => {
+            const firstLine = block.split("\n")[0];
+            if (!firstLine.match(/^\*\*\d+\\\./)) return null;
+
+            const title = firstLine.replace(/\*\*/g, "").trim();
+            const number = Number(title.match(/^(\d+)/)?.[1]);
+            if (!number) return null;
+
+            const description = block
+                .split("\n")
+                .slice(1)
+                .join("\n")
+                .replace(/\n?#{1,6}\s+.+/g, "")
+                .trim();
+
+            return { number, title, description };
         })
-    );
+        .filter(isNonNullish);
 }, 5 * Millis.MINUTE);
 
 defineCommand({
