@@ -41,9 +41,10 @@ Vaius.once("ready", async () => {
         const { channelId, messageId, completionMessage = "haiiii :3" } = BotState.restartData;
         delete BotState.restartData;
 
-        await Vaius.rest.channels
-            .editMessage(channelId, messageId, { content: completionMessage })
-            .catch(() => Vaius.rest.channels.createMessage(channelId, { content: completionMessage }));
+        await Vaius.rest.channels.createMessage(channelId, {
+            content: completionMessage,
+            messageReference: { messageID: messageId, failIfNotExists: false }
+        });
     }
 });
 
