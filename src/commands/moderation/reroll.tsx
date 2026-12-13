@@ -14,6 +14,7 @@ import Config from "~/config";
 import { Emoji } from "~/constants";
 import { drawRoleIcon, rerollCotd, rerollDonor, rerollFriends, rerollHelper } from "~/modules/regularCotd";
 import { handleComponentInteraction } from "~/SlashCommands";
+import { getHomeGuild } from "~/util/discord";
 import { toHexColorString } from "~/util/text";
 
 export type Role = "regular" | "helper" | "donor" | "friends";
@@ -45,11 +46,15 @@ export const ROLE_ALIASES: Record<string, Role> = {
 async function reroll(
     role: Role,
     hex?: string,
-    interactionUser?: User
+    interactionUser?: User,
+    secondHex?: string
 ): Promise<CreateMessageOptions & EditMessageOptions> {
-    const color = await { regular: rerollCotd, helper: rerollHelper, donor: rerollDonor, friends: rerollFriends }[role](
-        hex
-    );
+    const { color, secondary } = await {
+        regular: rerollCotd,
+        helper: rerollHelper,
+        donor: rerollDonor,
+        friends: rerollFriends
+    }[role](hex, secondHex);
     const image = await drawRoleIcon(color);
 
     return (
@@ -66,7 +71,7 @@ async function reroll(
         >
             <Container accentColor={parseInt(color.slice(1), 16)}>
                 <TextDisplay>
-                    ### New {role} color of the day: {color}
+                    ### New {role} color of the day: {secondary ? `${color} to ${secondary}` : color}
                 </TextDisplay>
                 <MediaGallery>
                     <MediaGalleryItem url="attachment://blobcatcozy.png" />
@@ -101,10 +106,10 @@ function parseHex(hex: string): string | null {
 defineCommand({
     name: "reroll",
     description: "Rerolls the color of the day for a role",
-    usage: "<role> [hex]",
+    usage: "<role> [hex] [gradient hex]",
     guildOnly: true,
     allowedRoles: [Config.roles.mod, Config.roles.helper],
-    async execute({ reply }, roleArg?: string, hex?: string) {
+    async execute({ reply }, roleArg?: string, hex?: string, secondArg?: string) {
         if (!roleArg) {
             return reply(`Please specify a role. Valid roles: ${Object.keys(ROLE_ALIASES).join(", ")}`);
         }
@@ -121,7 +126,17 @@ defineCommand({
             hex = parsed;
         }
 
-        const result = await reroll(role, hex);
+        let secondHex: string | undefined;
+        if (secondArg) {
+            if (!getHomeGuild()!.features.includes("ENHANCED_ROLE_COLORS")) {
+                return reply("This server doesn't have gradient roles");
+            }
+            const parsed = parseHex(secondArg);
+            if (!parsed) return reply("wtf is that hex");
+            secondHex = parsed;
+        }
+
+        const result = await reroll(role, hex, undefined, secondHex);
         return reply(result);
     }
 });

@@ -17,7 +17,7 @@ interface ColorResponse {
     };
 }
 
-function shadeFrom(hex, lightnessShift) {
+function shadeFrom(hex, lightnessShift, hueShift = 0) {
     const r = parseInt(hex.slice(1, 3), 16) / 255;
     const g = parseInt(hex.slice(3, 5), 16) / 255;
     const b = parseInt(hex.slice(5, 7), 16) / 255;
@@ -47,6 +47,7 @@ function shadeFrom(hex, lightnessShift) {
         h /= 6;
     }
 
+    h = (h + hueShift + 1) % 1;
     l = Math.max(0, Math.min(1, l + lightnessShift));
 
     function hue2rgb(p, q, t) {
@@ -140,79 +141,93 @@ export async function drawRoleIcon(color: string, size = 512) {
     return canvas.toBuffer("image/png");
 }
 
-export async function rerollCotd(inputHex?: string) {
+function gradientFor(hex: string, secondHex?: string) {
+    if (secondHex) return secondHex;
+    if (!getHomeGuild()!.features.includes("ENHANCED_ROLE_COLORS")) return undefined;
+    return shadeFrom(hex, isDark(hex) ? 0.1 : -0.1, 1 / 12);
+}
+
+export async function rerollCotd(inputHex?: string, secondHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
         name: { value: name, closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
+    const secondary = gradientFor(hex, secondHex);
     const icon = await drawRoleIcon(hex);
 
     await getHomeGuild()!.editRole(Config.roles.regular, {
         name: `cozy of the day (${name.toLowerCase()})`,
         colors: {
-            primaryColor: color
+            primaryColor: color,
+            secondaryColor: secondary ? parseInt(secondary.slice(1), 16) : null
         },
         icon,
         reason: "Rerolled color of the day"
     });
 
-    return hexColor;
+    return { color: hexColor, secondary };
 }
 
-export async function rerollHelper(inputHex?: string) {
+export async function rerollHelper(inputHex?: string, secondHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
         name: { closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
+    const secondary = gradientFor(hex, secondHex);
 
     await getHomeGuild()!.editRole(Config.roles.helper, {
         colors: {
-            primaryColor: color
+            primaryColor: color,
+            secondaryColor: secondary ? parseInt(secondary.slice(1), 16) : null
         },
         reason: "Rerolled color of the day"
     });
 
-    return hexColor;
+    return { color: hexColor, secondary };
 }
 
-export async function rerollDonor(inputHex?: string) {
+export async function rerollDonor(inputHex?: string, secondHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
         name: { closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
+    const secondary = gradientFor(hex, secondHex);
 
     await getHomeGuild()!.editRole(Config.roles.donor, {
         colors: {
-            primaryColor: color
+            primaryColor: color,
+            secondaryColor: secondary ? parseInt(secondary.slice(1), 16) : null
         },
         reason: "Rerolled color of the day"
     });
 
-    return hexColor;
+    return { color: hexColor, secondary };
 }
 
-export async function rerollFriends(inputHex?: string) {
+export async function rerollFriends(inputHex?: string, secondHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
         name: { closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
+    const secondary = gradientFor(hex, secondHex);
 
     await getHomeGuild()!.editRole(Config.roles.friends, {
         colors: {
-            primaryColor: color
+            primaryColor: color,
+            secondaryColor: secondary ? parseInt(secondary.slice(1), 16) : null
         },
         reason: "Rerolled color of the day"
     });
 
-    return hexColor;
+    return { color: hexColor, secondary };
 }
 
 daily(rerollCotd);
