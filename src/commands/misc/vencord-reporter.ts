@@ -1,5 +1,6 @@
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
+import { MOD_ROLES } from "~/constants";
 import { BotState } from "~/db/botState";
 import { DefaultReporterBranch, ReporterOptions, testDiscordVersion } from "~/modules/discordTracker";
 import { reply } from "~/util/discord";
@@ -15,7 +16,7 @@ defineCommand({
     description: "Run the Equicord reporter workflow",
     usage: "[ref = dev] [branch = both]",
     aliases: ["report", "equicord-reporter", "test-patches", "test", "rep", "r"],
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: MOD_ROLES,
 
     async execute({ msg }, ref = DefaultReporterBranch, branch = "both") {
         if (!isOneOf(branch, "stable", "canary", "both"))

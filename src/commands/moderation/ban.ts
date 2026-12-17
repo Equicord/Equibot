@@ -1,7 +1,7 @@
 import { AnyTextableGuildChannel, Member, Message, MessageTypes } from "oceanic.js";
 
 import { CommandContext, defineCommand } from "~/Commands";
-import Config from "~/config";
+import { ADMIN_ROLES } from "~/constants";
 import { getEmoji } from "~/modules/emojiManager";
 import { USER_MENTION_REGEX } from "~/util/discord";
 import { silently } from "~/util/functions";
@@ -125,7 +125,7 @@ defineCommand({
     usage: "[daysToDelete] <user> [user...] [reason]",
     aliases: ["yeet", "🍌"],
     guildOnly: true,
-    allowedRoles: [Config.roles.mod],
+    allowedRoles: ADMIN_ROLES,
     execute: (ctx, ...args) => banExecutor(ctx, args, false)
 });
 
@@ -135,6 +135,6 @@ defineCommand({
     usage: "<daysToDelete> <user> [user...] [reason]",
     aliases: ["sb"],
     guildOnly: true,
-    allowedRoles: [Config.roles.mod],
+    allowedRoles: ADMIN_ROLES,
     execute: (ctx, ...args) => banExecutor(ctx, args, true)
 });

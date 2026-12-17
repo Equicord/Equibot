@@ -1,8 +1,7 @@
 import { AuditLogActionTypes } from "oceanic.js";
 
 import { defineCommand } from "~/Commands";
-import Config from "~/config";
-import { Emoji } from "~/constants";
+import { Emoji, STAFF_ROLES } from "~/constants";
 import { BotState } from "~/db/botState";
 import { resolveChannel } from "~/util/resolvers";
 import { Vaius } from "~/Vaius";
@@ -14,7 +13,7 @@ defineCommand({
         "Watches your threads to make sure they always stay open! Specify a channel to watch all threads in that channel.",
     usage: "<[w]atch|[u]nwatch|[l]ist> [thread|channel]",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
 
     async execute({ reply, react, msg }, action = "list", threadOrChannelResolvable = msg.channelID) {
         action = action.toLowerCase();

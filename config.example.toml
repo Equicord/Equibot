@@ -57,8 +57,10 @@ inviteAllowedGuilds = [
 ]
 
 [roles]
+admin = "1316521594528596059"
+team = "1173520023239786538"
 # anyone with this role can execute moderation commands
-mod = "1173520023239786538"
+mod = "1583217505525047346"
 helper = "1326406112144265257"
 donor = "1173316879083896912"
 friends = "1230693249610547231"

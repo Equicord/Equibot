@@ -1,6 +1,6 @@
 import { Member } from "oceanic.js";
 
-import Config from "~/config";
+import { STAFF_ROLES } from "~/constants";
 import { silently } from "~/util/functions";
 
 const HoistCharactersRegex = /^[!"#$%'+,.*-\s]+/;
@@ -8,8 +8,7 @@ const HoistCharactersRegex = /^[!"#$%'+,.*-\s]+/;
 export async function moderateNick(member: Member) {
     if (member.bot || !member.guild.permissionsOf(member.client.user.id).has("MANAGE_NICKNAMES")) return;
 
-    const ignoredRoles = [Config.roles.mod, Config.roles.helper];
-    if (member.roles.some(role => ignoredRoles.includes(role))) return;
+    if (member.roles.some(role => STAFF_ROLES.includes(role))) return;
 
     const name = member.displayName;
     const normalizedName =

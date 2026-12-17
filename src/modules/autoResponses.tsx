@@ -13,7 +13,7 @@ import * as v from "valibot";
 import { ChannelSelect, ModalLabel, StringOption, StringSelect, TextInput } from "~components";
 
 import Config from "~/config";
-import { Colors, PROD, SUPPORT_ALLOWED_CHANNELS } from "~/constants";
+import { Colors, PROD, STAFF_ROLES, SUPPORT_ALLOWED_CHANNELS } from "~/constants";
 import { AutoResponseContentType, db } from "~/db";
 import { handleInteraction, registerChatInputCommand } from "~/SlashCommands";
 import { reply } from "~/util/discord";
@@ -162,7 +162,7 @@ registerChatInputCommand(
     }
 );
 
-const allowedRoles = [Config.roles.mod, Config.roles.helper];
+const allowedRoles = STAFF_ROLES;
 
 registerChatInputCommand(
     {

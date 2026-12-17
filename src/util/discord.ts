@@ -11,7 +11,7 @@ import {
 } from "oceanic.js";
 
 import Config from "~/config";
-import { Millis, SUPPORT_ALLOWED_CHANNELS } from "~/constants";
+import { Millis, MOD_ROLES, SUPPORT_ALLOWED_CHANNELS } from "~/constants";
 import { Vaius } from "~/Vaius";
 
 import { silently } from "./functions";
@@ -76,7 +76,7 @@ export function isSupportHelperOutsideSupport({ roles }: Member, channelId: stri
     return (
         !SUPPORT_ALLOWED_CHANNELS.includes(channelId) &&
         roles.includes(Config.roles.helper) &&
-        !roles.includes(Config.roles.mod)
+        !roles.some(r => MOD_ROLES.includes(r))
     );
 }
 

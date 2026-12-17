@@ -2,7 +2,7 @@ import { AnyTextableGuildChannel, Message } from "oceanic.js";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
-import { Emoji, MANAGEABLE_ROLES } from "~/constants";
+import { Emoji, MANAGEABLE_ROLES, STAFF_ROLES } from "~/constants";
 import { ID_REGEX } from "~/util/discord";
 import { makeConstants } from "~/util/objects";
 import { toCodeblock } from "~/util/text";
@@ -54,7 +54,7 @@ defineCommand({
     description: "Add a role to one or more users",
     usage: "<role> <user> [user...]",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
     async execute({ msg, react, reply }, ...args) {
         const { role, users } = parseArgs(msg, args);
         if (!role) return react(Emoji.QuestionMark);
@@ -77,7 +77,7 @@ defineCommand({
     description: "Remove a role from one or more users",
     usage: "<role> <user> [user...]",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
     async execute({ msg, reply, react }, ...args) {
         const { role, users } = parseArgs(msg, args);
         if (!role) return react(Emoji.QuestionMark);

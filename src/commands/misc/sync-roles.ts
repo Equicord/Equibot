@@ -2,7 +2,7 @@ import { Member } from "oceanic.js";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
-import { IGNORE_BADGES } from "~/constants";
+import { IGNORE_BADGES, STAFF_ROLES } from "~/constants";
 import { fetchJsons } from "~/util/fetch";
 
 const DEVS_JSON = "https://raw.githubusercontent.com/Equicord/Equibored/main/devs.json";
@@ -61,7 +61,7 @@ defineCommand({
     description: "Applies Equicord/Vencord contributor and donor roles to all listed users in this guild.",
     usage: null,
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
 
     async execute({ msg, reply }) {
         const { guild } = msg;

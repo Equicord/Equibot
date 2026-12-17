@@ -2,8 +2,7 @@ import { ButtonStyles, InteractionTypes, MessageFlags } from "oceanic.js";
 import { ActionRow, Button, ComponentMessage, TextDisplay } from "~components";
 
 import { defineCommand } from "~/Commands";
-import Config from "~/config";
-import { Emoji } from "~/constants";
+import { Emoji, TEAM_ROLES } from "~/constants";
 import { handleInteraction } from "~/SlashCommands";
 import { silently } from "~/util/functions";
 
@@ -17,7 +16,7 @@ defineCommand({
     usage: "",
     guildOnly: true,
     async execute({ msg, reply }) {
-        const hasPerms = msg.member.roles.some(r => [Config.roles.mod, FOTD_ROLE_PINGERS].includes(r));
+        const hasPerms = msg.member.roles.some(r => [...TEAM_ROLES, FOTD_ROLE_PINGERS].includes(r));
         if (!hasPerms) return silently(msg.createReaction(Emoji.Anger));
 
         await reply(

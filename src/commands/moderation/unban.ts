@@ -1,5 +1,5 @@
 import { defineCommand } from "~/Commands";
-import Config from "~/config";
+import { ADMIN_ROLES } from "~/constants";
 
 import { logUserRestriction, ModerationColor, parseUserIdsAndReason } from "./utils";
 
@@ -9,7 +9,7 @@ defineCommand({
     usage: "<user> [user...] [reason]",
     aliases: ["unyeet", "🍌💥"],
     guildOnly: true,
-    allowedRoles: [Config.roles.mod],
+    allowedRoles: ADMIN_ROLES,
     async execute({ msg, reply }, ...args) {
         const { ids, reason } = parseUserIdsAndReason(args);
 

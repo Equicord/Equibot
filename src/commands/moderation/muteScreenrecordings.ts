@@ -2,7 +2,7 @@ import { ComponentTypes, InteractionTypes, MessageFlags, TextInputStyles, User }
 import { CommandSubCommandOption, CommandUserOption } from "~components";
 
 import { defineCommand } from "~/Commands";
-import Config from "~/config";
+import { MOD_ROLES } from "~/constants";
 import { BotState } from "~/db/botState";
 import { handleInteraction, registerChatInputCommand } from "~/SlashCommands";
 import { canManageMutedUsers } from "~/util/mutedUsers";
@@ -74,7 +74,7 @@ defineCommand({
     description: "Manage the screen recording auto-mute list",
     usage: "<add|remove> <user>",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod],
+    allowedRoles: MOD_ROLES,
     async execute({ reply }, content) {
         const [operation, value] = content.split(" ");
         const op = OPERATION_ALIASES[operation?.toLowerCase()] ?? operation?.toLowerCase();

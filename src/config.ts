@@ -74,6 +74,8 @@ const ConfigSchema = pipe(
         }),
 
         roles: object({
+            admin: optionalString(),
+            team: optionalString(),
             mod: string(),
             helper: string(),
             donor: string(),

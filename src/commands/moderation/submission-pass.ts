@@ -2,7 +2,7 @@ import { ChannelTypes, Guild } from "oceanic.js";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
-import { Emoji } from "~/constants";
+import { Emoji, MOD_ROLES } from "~/constants";
 import { resolveUserId } from "~/util/resolvers";
 import { Vaius } from "~/Vaius";
 
@@ -24,7 +24,7 @@ defineCommand({
     description: "Allow this user to post one submission",
     usage: "<user>",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod],
+    allowedRoles: MOD_ROLES,
     async execute({ msg, react, reply }, user) {
         const id = resolveUserId(user);
         if (!id) return reply("Invalid user input");
@@ -43,7 +43,7 @@ defineCommand({
     description: "Remove this user's submission pass",
     usage: "<user>",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod],
+    allowedRoles: MOD_ROLES,
     async execute({ msg, react, reply }, user) {
         const id = resolveUserId(user);
         if (!id) return reply("Invalid user input");
