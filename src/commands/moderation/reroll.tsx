@@ -10,14 +10,13 @@ import {
 } from "~components";
 
 import { defineCommand } from "~/Commands";
-import Config from "~/config";
-import { Emoji } from "~/constants";
-import { drawRoleIcon, rerollCotd, rerollDonor, rerollFriends, rerollHelper } from "~/modules/regularCotd";
+import { Emoji, STAFF_ROLES } from "~/constants";
+import { drawRoleIcon, rerollCotd, rerollDonor, rerollFriends, rerollHelper, rerollMod } from "~/modules/regularCotd";
 import { handleComponentInteraction } from "~/SlashCommands";
 import { getHomeGuild } from "~/util/discord";
 import { toHexColorString } from "~/util/text";
 
-export type Role = "regular" | "helper" | "donor" | "friends";
+export type Role = "regular" | "helper" | "mod" | "donor" | "friends";
 
 export const ROLE_ALIASES: Record<string, Role> = {
     regular: "regular",
@@ -29,10 +28,10 @@ export const ROLE_ALIASES: Record<string, Role> = {
     h: "helper",
     help: "helper",
     helper: "helper",
-    m: "helper",
-    mod: "helper",
-    moderator: "helper",
-    staff: "helper",
+    m: "mod",
+    mod: "mod",
+    moderator: "mod",
+    staff: "mod",
     d: "donor",
     donor: "donor",
     donator: "donor",
@@ -52,6 +51,7 @@ async function reroll(
     const { color, secondary } = await {
         regular: rerollCotd,
         helper: rerollHelper,
+        mod: rerollMod,
         donor: rerollDonor,
         friends: rerollFriends
     }[role](hex, secondHex);
@@ -108,7 +108,7 @@ defineCommand({
     description: "Rerolls the color of the day for a role",
     usage: "<role> [hex] [gradient hex]",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
     async execute({ reply }, roleArg?: string, hex?: string, secondArg?: string) {
         if (!roleArg) {
             return reply(`Please specify a role. Valid roles: ${Object.keys(ROLE_ALIASES).join(", ")}`);
@@ -144,7 +144,7 @@ defineCommand({
 handleComponentInteraction({
     customID: "reroll:regular",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
     async handle(interaction) {
         await interaction.deferUpdate();
         const result = await reroll("regular", undefined, interaction.user);
@@ -155,7 +155,7 @@ handleComponentInteraction({
 handleComponentInteraction({
     customID: "reroll:helper",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
     async handle(interaction) {
         await interaction.deferUpdate();
         const result = await reroll("helper", undefined, interaction.user);
@@ -164,9 +164,20 @@ handleComponentInteraction({
 });
 
 handleComponentInteraction({
+    customID: "reroll:mod",
+    guildOnly: true,
+    allowedRoles: STAFF_ROLES,
+    async handle(interaction) {
+        await interaction.deferUpdate();
+        const result = await reroll("mod", undefined, interaction.user);
+        await interaction.editOriginal(result);
+    }
+});
+
+handleComponentInteraction({
     customID: "reroll:donor",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
     async handle(interaction) {
         await interaction.deferUpdate();
         const result = await reroll("donor", undefined, interaction.user);
@@ -177,7 +188,7 @@ handleComponentInteraction({
 handleComponentInteraction({
     customID: "reroll:friends",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
     async handle(interaction) {
         await interaction.deferUpdate();
         const result = await reroll("friends", undefined, interaction.user);

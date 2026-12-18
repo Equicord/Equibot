@@ -17,6 +17,11 @@ export const SUPPORT_ALLOWED_CHANNELS = [Config.channels.support, ...Config.chan
 
 export const REGULAR_ROLES = [Config.roles.regular];
 
+export const ADMIN_ROLES = [Config.roles.admin].filter(Boolean);
+export const TEAM_ROLES = [Config.roles.admin, Config.roles.team].filter(Boolean);
+export const MOD_ROLES = [...TEAM_ROLES, Config.roles.mod].filter(Boolean);
+export const STAFF_ROLES = [...MOD_ROLES, Config.roles.helper].filter(Boolean);
+
 export const MANAGEABLE_ROLES = [
     Config.roles.donor,
     Config.roles.regular,

@@ -12,7 +12,7 @@ import {
 } from "~components";
 
 import Config from "~/config";
-import { ZWSP } from "~/constants";
+import { TEAM_ROLES, ZWSP } from "~/constants";
 import { OwnerId } from "~/owner";
 import { ChatInputCommandOptions, CommandInteractionHandler, registerChatInputCommand } from "~/SlashCommands";
 import { atomicWriteFileSync } from "~/util/atomicWriteFile";
@@ -123,7 +123,7 @@ const handler: CommandInteractionHandler = {
         const [subCommand] = i.data.options.getSubCommand(true);
 
         if (i.user.id !== OwnerId) {
-            if (!i.member?.roles.includes(Config.roles.mod)) return;
+            if (!i.member?.roles.some(r => TEAM_ROLES.includes(r))) return;
         }
 
         const { data } = i;

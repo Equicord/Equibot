@@ -1,8 +1,7 @@
 import parseDuration from "parse-duration";
 
 import { defineCommand } from "~/Commands";
-import Config from "~/config";
-import { Millis } from "~/constants";
+import { Millis, MOD_ROLES, STAFF_ROLES } from "~/constants";
 import { isSupportHelperOutsideSupport } from "~/util/discord";
 import { silently } from "~/util/functions";
 import { msToHumanReadable, toCodeblock } from "~/util/text";
@@ -16,7 +15,7 @@ defineCommand({
     description: "Mute one or more users",
     usage: "<duration> <user> [user...] [reason]",
     guildOnly: true,
-    allowedRoles: [Config.roles.mod, Config.roles.helper],
+    allowedRoles: STAFF_ROLES,
     async execute({ msg, reply }, durationString, ...args) {
         if (isSupportHelperOutsideSupport(msg.member, msg.channelID)) {
             return reply("For support helpers, this command can only be used in support channels");
@@ -24,7 +23,7 @@ defineCommand({
 
         const duration = parseDuration(durationString);
 
-        const maxDuration = msg.member.roles.includes(Config.roles.mod) ? 28 * Millis.DAY : 3 * Millis.HOUR;
+        const maxDuration = msg.member.roles.some(r => MOD_ROLES.includes(r)) ? 28 * Millis.DAY : 3 * Millis.HOUR;
 
         if (duration == null || duration < 1 || duration > maxDuration) {
             return reply(`Duration must be a valid time span not longer than ${msToHumanReadable(maxDuration)}`);
