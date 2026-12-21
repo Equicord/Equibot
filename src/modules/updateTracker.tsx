@@ -174,10 +174,6 @@ async function fetchTrackerIndex(): Promise<TrackerIndex> {
     return resp.json();
 }
 
-function trackerUrl(buildID: number, split: string): string {
-    return `${TRACKER_BASE}/${buildID}/${split}`;
-}
-
 function formatReleaseName(versionCode: number, releaseType: ReleaseType): string {
     const str = versionCode.toString();
     const versionStr = `${str.slice(0, 3)}.${parseInt(str.slice(4))}`;
@@ -214,8 +210,41 @@ export function checkAndroid(
             const accentColor = ANDROID_COLORS[releaseType];
             const { fileSizeBytes, targetSdkVersion: sdk } = release;
             const notes = release.releaseNotes?.trim();
-            const links = (splits: [string, string][]) =>
-                splits.map(([label, split]) => `[${label}](${trackerUrl(versionCode, split)})`).join(" · ");
+            const indexUrl = `${TRACKER_API}/android/apks/${versionCode}`;
+            let apks: string[];
+            try {
+                const response = await fetch(indexUrl);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                apks = await response.json();
+            } catch (err) {
+                console.error("[UpdateTracker Android] Failed to fetch APKs for", versionCode, err);
+                continue;
+            }
+
+            const groups = new Map<string, string[]>();
+            const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+            for (const split of apks) {
+                let label = split.replace(/^config\./, "");
+                let group = "Other";
+                if (split === "base") {
+                    group = "Core";
+                    label = "base.apk";
+                } else if (/^(arm|x86|riscv)/.test(label)) {
+                    group = "Architecture";
+                } else if (label.endsWith("dpi")) {
+                    group = "Density";
+                } else if (/^[a-z]{2,3}$/.test(label)) {
+                    group = "Language";
+                    label = languages.of(label) ?? label;
+                }
+                const links = groups.get(group) ?? [];
+                links.push(`[${label}](${TRACKER_BASE}/${versionCode}/${encodeURIComponent(split)})`);
+                groups.set(group, links);
+            }
+            const downloads = ["Core", "Architecture", "Density", "Language", "Other"]
+                .filter(group => groups.has(group))
+                .map(group => `**${group}:** ${groups.get(group)!.join(" · ")}`)
+                .join("\n");
 
             const components = (
                 <>
@@ -242,26 +271,7 @@ export function checkAndroid(
                             </TextDisplay>
                         )}
                         <Separator spacing={SeparatorSpacingSize.SMALL} />
-                        <TextDisplay>
-                            {[
-                                "**Downloads**",
-                                `**Core:** ${links([["base.apk", "base"]])}`,
-                                `**Architecture:** ${links([
-                                    ["arm64_v8a", "config.arm64_v8a"],
-                                    ["armeabi_v7a", "config.armeabi_v7a"],
-                                    ["x86_64", "config.x86_64"],
-                                    ["x86", "config.x86"]
-                                ])}`,
-                                `**Density:** ${links([
-                                    ["hdpi", "config.hdpi"],
-                                    ["xxhdpi", "config.xxhdpi"]
-                                ])}`,
-                                `**Language:** ${links([
-                                    ["English", "config.en"],
-                                    ["German", "config.de"]
-                                ])}`
-                            ].join("\n")}
-                        </TextDisplay>
+                        <TextDisplay>{`**Downloads**\n${downloads}`}</TextDisplay>
                     </Container>
                     <ActionRow>
                         <Button style={ButtonStyles.LINK} url={GOOGLE_PLAY_URL}>
