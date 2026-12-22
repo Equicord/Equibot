@@ -224,11 +224,15 @@ export function checkAndroid(
             const groups = new Map<string, string[]>();
             const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
             for (const split of apks) {
+                const moduleSplit = /^(krisp_native|conscrypt)(?:\.config\.(.+))?$/.exec(split);
                 let label = split.replace(/^config\./, "");
                 let group = "Other";
                 if (split === "base") {
                     group = "Core";
                     label = "base.apk";
+                } else if (moduleSplit) {
+                    group = moduleSplit[1] === "krisp_native" ? "Krisp" : "Conscrypt";
+                    label = moduleSplit[2] ?? "base.apk";
                 } else if (/^(arm|x86|riscv)/.test(label)) {
                     group = "Architecture";
                 } else if (label.endsWith("dpi")) {
@@ -241,7 +245,7 @@ export function checkAndroid(
                 links.push(`[${label}](${TRACKER_BASE}/${versionCode}/${encodeURIComponent(split)})`);
                 groups.set(group, links);
             }
-            const downloads = ["Core", "Architecture", "Density", "Language", "Other"]
+            const downloads = ["Core", "Architecture", "Density", "Language", "Krisp", "Conscrypt", "Other"]
                 .filter(group => groups.has(group))
                 .map(group => `**${group}:** ${groups.get(group)!.join(" · ")}`)
                 .join("\n");
