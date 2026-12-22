@@ -102,6 +102,7 @@ function writeBadgeImage(userId: string, fileName: string, imgData: Buffer, imgD
 
 /** Removes a badge image and its 2x variant from disk. */
 function removeBadgeImage(userId: string, fileName: string) {
+    if (BadgeData[userId].filter(b => b.badge.endsWith(`/${fileName}`)).length > 1) return;
     rmSync(`${badgesForUser(userId)}/${fileName}`, { force: true });
     rmSync(`${badgesForUser(userId)}/${get2xFileName(fileName)}`, { force: true });
 }
