@@ -1,4 +1,4 @@
-import { ChannelTypes, Client, EmbedOptions, MessageTypes, PublicThreadChannel, User } from "oceanic.js";
+import { ChannelTypes, Client, EmbedOptions, Message, MessageTypes, PublicThreadChannel, User } from "oceanic.js";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
@@ -88,51 +88,85 @@ function buildURL(guildId: string, channelId: string, messageId: string) {
     return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
 }
 
+function extractBugReportBody(msg: Message) {
+    const snapshots = msg.messageSnapshots ?? [];
+    const textParts = [msg.content, ...snapshots.map(s => s.message.content)].filter(Boolean);
+    const attachments = [...msg.attachments.values(), ...snapshots.flatMap(s => s.message.attachments)];
+
+    const image = attachments.find(a => a.contentType?.startsWith("image/"));
+    const otherAttachments = attachments.filter(a => a !== image);
+
+    if (otherAttachments.length) {
+        textParts.push(otherAttachments.map(a => `[${a.filename}](${a.url})`).join("\n"));
+    }
+
+    if (!textParts.length && !image) {
+        const embedDesc =
+            msg.embeds.find(e => e.description)?.description ??
+            snapshots.flatMap(s => s.message.embeds).find(e => e.description)?.description;
+        if (embedDesc) textParts.push(embedDesc);
+    }
+
+    const description = textParts.join("\n\n").slice(0, 4096) || undefined;
+    return { description, imageUrl: image?.url };
+}
+
 export async function buildIssueEmbed(
     thread: PublicThreadChannel,
     invoker: User,
     guildId: string
 ): Promise<EmbedOptions> {
     const isBugReport = !!bugReportsForumId && thread.parentID === bugReportsForumId;
+    const threadUrl = buildURL(guildId, thread.id, thread.id);
 
-    const messages = await thread
-        .getMessages({ limit: isBugReport ? 1 : 50, after: (BigInt(thread.id) - 1n).toString() })
+    const rawMessages = await thread
+        .getMessages({ limit: isBugReport ? 10 : 50, after: (BigInt(thread.id) - 1n).toString() })
         .then(res => res.reverse())
         .then(res =>
-            res.filter(
-                m => m.content && (m.type === MessageTypes.DEFAULT || m.type === MessageTypes.THREAD_STARTER_MESSAGE)
-            )
-        )
-        .then(res => res.slice(0, isBugReport ? 1 : 10));
+            res.filter(m => m.type === MessageTypes.DEFAULT || m.type === MessageTypes.THREAD_STARTER_MESSAGE)
+        );
+
+    if (isBugReport) {
+        const extracted = rawMessages.map(extractBugReportBody).find(b => b.description || b.imageUrl);
+
+        return {
+            title: thread.name,
+            color: 0x5865f2,
+            description: extracted?.description ?? (extracted?.imageUrl ? undefined : `[View thread](${threadUrl})`),
+            image: extracted?.imageUrl ? { url: extracted.imageUrl } : undefined,
+            url: threadUrl,
+            footer: { text: `Auto-response invoked by ${invoker.tag}` }
+        };
+    }
+
+    const messages = rawMessages.filter(m => m.content).slice(0, 10);
 
     if (!messages.length) throw new Error(`Failed to retrieve thread messages from ${thread.mention}`);
 
     let { content } = messages.shift()!;
 
-    if (!isBugReport) {
-        let i = 1;
-        for (const msg of messages) {
-            const previousContent = content;
+    let i = 1;
+    for (const msg of messages) {
+        const previousContent = content;
 
-            content += "\n\n";
-            content += `**[\`🔗\`](${buildURL(guildId, thread.id, msg.id)})${makeEmbedSpaces(2)}Update ${i}**`;
-            content += "\n";
-            content += msg.content;
+        content += "\n\n";
+        content += `**[\`🔗\`](${buildURL(guildId, thread.id, msg.id)})${makeEmbedSpaces(2)}Update ${i}**`;
+        content += "\n";
+        content += msg.content;
 
-            if (content.length > 4096) {
-                content = previousContent;
-                break;
-            }
-
-            i++;
+        if (content.length > 4096) {
+            content = previousContent;
+            break;
         }
+
+        i++;
     }
 
     return {
         title: thread.name,
         color: 0x5865f2,
         description: content,
-        url: buildURL(guildId, thread.id, thread.id),
+        url: threadUrl,
         footer: { text: `Auto-response invoked by ${invoker.tag}` }
     };
 }
