@@ -12,7 +12,7 @@ import { fetchFaq } from "~/util/faq";
 
 import { buildFaqComponents } from "./faq";
 import { buildIssueEmbed, findThreads } from "./knownIssues";
-import { SupportInstructions, SupportTagList } from "./support";
+import { buildSupportComponents, SupportInstructions, SupportTagList } from "./support";
 
 const enum Commands {
     Support = "Send Support Tag",
@@ -26,7 +26,8 @@ registerMessageCommand({
     async handle(interaction) {
         const options = SupportTagList.map(tags => ({
             value: tags[0],
-            label: tags[0],
+            label: SupportInstructions[tags[0]].title,
+            description: tags.join(", ").slice(0, 100),
             emoji: { name: SupportInstructions[tags[0]].emoji }
         }));
 
@@ -137,12 +138,9 @@ handleInteraction({
         try {
             switch (command) {
                 case Commands.Support:
-                    await interaction.channel.createMessage({
-                        ...replyOptions,
-                        content:
-                            SupportInstructions[choice].content +
-                            `\n\n-# Auto-response invoked by ${interaction.user.mention}`
-                    });
+                    await interaction.channel.createMessage(
+                        buildSupportComponents(SupportInstructions[choice], interaction.user, replyOptions)
+                    );
                     await defer;
                     break;
                 case Commands.Faq:
