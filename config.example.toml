@@ -99,7 +99,9 @@ eligibleCategories = []
 # known issue command
 [knownIssues]
 enabled = false
-knownIssuesForumId = ""
+knownIssuesForumId = "1466558228379992266"
+bugReportsForumId = "1467329930567356466"
+ignoredThreadIds = ["1467333328503050290"]
 
 # submission pass command
 [submissionPass]

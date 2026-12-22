@@ -28,7 +28,7 @@ import { toInlineCode } from "~/util/text";
 export function buildFaqComponents(faq: Faq, invoker: User, options: CreateMessageOptions): CreateMessageOptions {
     return (
         <ComponentMessage {...options}>
-            <Container accentColor={0xdd7878}>
+            <Container accentColor={0x5865f2}>
                 <TextDisplay># {faq.question}</TextDisplay>
                 <TextDisplay>{faq.answer}</TextDisplay>
 

@@ -12,7 +12,7 @@ import { fetchFaq } from "~/util/faq";
 
 import { buildFaqComponents } from "./faq";
 import { buildIssueEmbed, findThreads } from "./knownIssues";
-import { SupportInstructions, SupportTagList } from "./support";
+import { buildSupportComponents, SupportInstructions, SupportTagList } from "./support";
 
 const enum Commands {
     Support = "Send Support Tag",
@@ -26,7 +26,8 @@ registerMessageCommand({
     async handle(interaction) {
         const options = SupportTagList.map(tags => ({
             value: tags[0],
-            label: tags[0],
+            label: SupportInstructions[tags[0]].title,
+            description: tags.join(", ").slice(0, 100),
             emoji: { name: SupportInstructions[tags[0]].emoji }
         }));
 
@@ -89,9 +90,9 @@ registerMessageCommand({
             return interaction.createFollowup({ content: "No issues found.", flags: MessageFlags.EPHEMERAL });
         }
 
-        const options = issues.map(({ name }) => ({
-            value: name,
-            label: name
+        const options = issues.slice(0, 25).map(({ id, name }) => ({
+            value: id,
+            label: name.slice(0, 100)
         }));
 
         await interaction.createFollowup({
@@ -137,12 +138,9 @@ handleInteraction({
         try {
             switch (command) {
                 case Commands.Support:
-                    await interaction.channel.createMessage({
-                        ...replyOptions,
-                        content:
-                            SupportInstructions[choice].content +
-                            `\n\n-# Auto-response invoked by ${interaction.user.mention}`
-                    });
+                    await interaction.channel.createMessage(
+                        buildSupportComponents(SupportInstructions[choice], interaction.user, replyOptions)
+                    );
                     await defer;
                     break;
                 case Commands.Faq:
@@ -153,15 +151,15 @@ handleInteraction({
                     break;
                 case Commands.Issue:
                     const threads = await findThreads(interaction.client);
-                    if (!threads)
+                    if (!threads.length)
                         return interaction.createFollowup({
                             content: "I can't find any posts :d",
                             flags: MessageFlags.EPHEMERAL
                         });
 
-                    const issue = threads.find(t => t.name === choice);
+                    const issue = threads.find(t => t.id === choice);
 
-                    if (!issue) throw new Error("Unmatched issue name: " + choice);
+                    if (!issue) throw new Error("Unmatched issue id: " + choice);
 
                     await interaction.channel.createMessage({
                         ...replyOptions,
