@@ -92,9 +92,15 @@ const ConfigSchema = pipe(
             manageableRoles: optional(array(string()), [])
         }),
 
-        knownIssues: enabledConfig({
-            knownIssuesForumId: optionalString()
-        }),
+        knownIssues: enabledConfig(
+            {
+                knownIssuesForumId: optionalString()
+            },
+            {
+                bugReportsForumId: optionalString(),
+                ignoredThreadIds: optional(array(string()), [])
+            }
+        ),
 
         submissionPass: enabledConfig({
             categoryId: optionalString(),
