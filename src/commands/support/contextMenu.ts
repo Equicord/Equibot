@@ -89,9 +89,9 @@ registerMessageCommand({
             return interaction.createFollowup({ content: "No issues found.", flags: MessageFlags.EPHEMERAL });
         }
 
-        const options = issues.map(({ name }) => ({
-            value: name,
-            label: name
+        const options = issues.slice(0, 25).map(({ id, name }) => ({
+            value: id,
+            label: name.slice(0, 100)
         }));
 
         await interaction.createFollowup({
@@ -153,15 +153,15 @@ handleInteraction({
                     break;
                 case Commands.Issue:
                     const threads = await findThreads(interaction.client);
-                    if (!threads)
+                    if (!threads.length)
                         return interaction.createFollowup({
                             content: "I can't find any posts :d",
                             flags: MessageFlags.EPHEMERAL
                         });
 
-                    const issue = threads.find(t => t.name === choice);
+                    const issue = threads.find(t => t.id === choice);
 
-                    if (!issue) throw new Error("Unmatched issue name: " + choice);
+                    if (!issue) throw new Error("Unmatched issue id: " + choice);
 
                     await interaction.channel.createMessage({
                         ...replyOptions,

@@ -5,19 +5,83 @@ import Config from "~/config";
 import { run, silently } from "~/util/functions";
 import { makeEmbedSpaces } from "~/util/text";
 
-const { enabled, knownIssuesForumId } = Config.knownIssues;
+const { enabled, knownIssuesForumId, bugReportsForumId, ignoredThreadIds } = Config.knownIssues;
 
-export async function findThreads(client: Client): Promise<PublicThreadChannel[]> {
-    const forumChannel = client.getChannel(knownIssuesForumId);
+const ignoredThreads = new Set(ignoredThreadIds);
+
+async function findForumThreads(client: Client, forumId: string): Promise<PublicThreadChannel[]> {
+    if (!forumId) return [];
+
+    const forumChannel = client.getChannel(forumId);
 
     if (forumChannel?.type !== ChannelTypes.GUILD_FORUM) return [];
 
-    const threads = new Set(forumChannel.threads.values());
+    const threads = new Map<string, PublicThreadChannel>();
+    for (const thread of forumChannel.threads.values()) {
+        if (!ignoredThreads.has(thread.id)) threads.set(thread.id, thread);
+    }
 
     const archivedThreads = await forumChannel.getPublicArchivedThreads();
-    archivedThreads.threads.forEach(thread => threads.add(thread));
+    for (const thread of archivedThreads.threads) {
+        if (!ignoredThreads.has(thread.id)) threads.set(thread.id, thread);
+    }
 
-    return [...threads];
+    return [...threads.values()];
+}
+
+async function findGroupedThreads(client: Client) {
+    const [knownIssues, bugReports] = await Promise.all([
+        findForumThreads(client, knownIssuesForumId),
+        findForumThreads(client, bugReportsForumId)
+    ]);
+
+    const seen = new Set(knownIssues.map(t => t.id));
+    const uniqueBugReports = bugReports.filter(t => !seen.has(t.id));
+
+    return { knownIssues, bugReports: uniqueBugReports };
+}
+
+export async function findThreads(client: Client): Promise<PublicThreadChannel[]> {
+    const { knownIssues, bugReports } = await findGroupedThreads(client);
+    return [...knownIssues, ...bugReports];
+}
+
+function formatIssueList(knownIssues: PublicThreadChannel[], bugReports: PublicThreadChannel[]) {
+    const sections = [
+        { title: "Known Issues", threads: knownIssues },
+        { title: "Bug Reports", threads: bugReports }
+    ].filter(s => s.threads.length > 0);
+
+    const lines: string[] = [];
+    let index = 1;
+
+    for (const section of sections) {
+        if (lines.length > 0) lines.push("");
+        lines.push(`## ${section.title}`);
+
+        for (const thread of section.threads) {
+            lines.push(`**${index}.** ${thread.name}`);
+            index++;
+        }
+    }
+
+    let output = "";
+    let shown = 0;
+    const total = knownIssues.length + bugReports.length;
+
+    for (const line of lines) {
+        const next = output ? `${output}\n${line}` : line;
+        if (next.length > 1950) break;
+        output = next;
+        if (line.startsWith("**")) shown++;
+    }
+
+    const remaining = total - shown;
+    if (remaining > 0) {
+        output += `\n-# ...and ${remaining} more`;
+    }
+
+    return output;
 }
 
 function buildURL(guildId: string, channelId: string, messageId: string) {
@@ -74,13 +138,14 @@ defineCommand({
 
     name: "known-issue",
     aliases: ["ki", "i", "issue"],
-    description: "Show issues from known-issues channel",
+    description: "Show issues from known-issues and bug-reports channels",
     guildOnly: true,
     usage: "[tag | query]",
     async execute({ msg, createMessage, reply }, query) {
-        const threads = await findThreads(msg.client);
+        const { knownIssues, bugReports } = await findGroupedThreads(msg.client);
+        const threads = [...knownIssues, ...bugReports];
 
-        if (!threads) return reply("that ain't a forum channel ⁉️");
+        if (!threads.length) return reply("I couldn't find any issues :d");
 
         const match = run(() => {
             if (!query) return;
@@ -103,8 +168,6 @@ defineCommand({
             });
         }
 
-        const response = threads.map(({ name }, index) => `**${index + 1}.** ${name}`).join("\n");
-
-        return reply(response || "I couldn't find any issues :d");
+        return reply(formatIssueList(knownIssues, bugReports));
     }
 });
