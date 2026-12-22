@@ -145,13 +145,11 @@ export function buildSupportComponents(
                     );
                 })}
 
-                {tag.images?.length ? (
+                {tag.images?.map(url => (
                     <MediaGallery>
-                        {tag.images.map(url => (
-                            <MediaGalleryItem url={url} />
-                        ))}
+                        <MediaGalleryItem url={url} />
                     </MediaGallery>
-                ) : null}
+                ))}
 
                 {buttonRows.map(row => (
                     <ActionRow>
