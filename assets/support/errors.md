@@ -1,6 +1,8 @@
 ---
+title: Collecting Error Logs
 aliases: e, devtools, error
 emoji: 🕵️
+images: https://equicord.org/assets/support/errors.png
 ---
 
 To better help you, we need your error logs!
@@ -10,4 +12,3 @@ To collect them, please:
 * Open DevTools with `Ctrl + Shift + I` (Windows/Linux) or `Cmd + Option + I` (macOS).
 * In the top right, click where it says "Default levels" and uncheck everything except "Errors".
 * Screenshot all visible errors and post them here.
-[Screenshot](https://equicord.org/assets/support/errors.png)

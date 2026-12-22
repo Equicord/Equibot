@@ -1,4 +1,5 @@
 ---
+title: Equicord Debug Info
 aliases: vcd, dbg, debug, ecd
 emoji: 🐛
 ---
