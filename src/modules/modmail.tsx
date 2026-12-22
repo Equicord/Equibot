@@ -554,10 +554,10 @@ if (enabled) {
                 return;
 
             const isBan = interaction.data.customID.startsWith("modmail:close-ban:");
-            const isModAction = interaction.member.roles.includes(modRoleId);
-            const canClose = isModAction || interaction.member.roles.includes(TICKET_ROLE_ID);
+            const isTicketStaff =
+                interaction.member.roles.includes(modRoleId) || interaction.member.roles.includes(TICKET_ROLE_ID);
 
-            if (isBan && !isModAction) {
+            if (isBan && !isTicketStaff) {
                 return interaction.createMessage({
                     content: "You don't have permission to ban users from modmail.",
                     flags: MessageFlags.EPHEMERAL
@@ -571,7 +571,7 @@ if (enabled) {
                 .executeTakeFirst();
             if (!res) return;
 
-            if (res.userId !== interaction.user.id && !canClose) {
+            if (res.userId !== interaction.user.id && !isTicketStaff) {
                 return interaction.createMessage({
                     content: "You don't have permission to close this ticket.",
                     flags: MessageFlags.EPHEMERAL
