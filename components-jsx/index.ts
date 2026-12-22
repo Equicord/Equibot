@@ -1,6 +1,7 @@
 export * from "./ActionRow";
 export * from "./Button";
 export * from "./ChannelSelect";
+export * from "./Collapsible";
 export * from "./ComponentMessage";
 export * from "./Container";
 export * from "./File";
