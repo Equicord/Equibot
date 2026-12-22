@@ -93,40 +93,44 @@ export async function buildIssueEmbed(
     invoker: User,
     guildId: string
 ): Promise<EmbedOptions> {
+    const isBugReport = !!bugReportsForumId && thread.parentID === bugReportsForumId;
+
     const messages = await thread
-        .getMessages({ limit: 50, after: (BigInt(thread.id) - 1n).toString() })
+        .getMessages({ limit: isBugReport ? 1 : 50, after: (BigInt(thread.id) - 1n).toString() })
         .then(res => res.reverse())
         .then(res =>
             res.filter(
                 m => m.content && (m.type === MessageTypes.DEFAULT || m.type === MessageTypes.THREAD_STARTER_MESSAGE)
             )
         )
-        .then(res => res.slice(0, 10));
+        .then(res => res.slice(0, isBugReport ? 1 : 10));
 
     if (!messages.length) throw new Error(`Failed to retrieve thread messages from ${thread.mention}`);
 
     let { content } = messages.shift()!;
 
-    let i = 1;
-    for (const msg of messages) {
-        const previousContent = content;
+    if (!isBugReport) {
+        let i = 1;
+        for (const msg of messages) {
+            const previousContent = content;
 
-        content += "\n\n";
-        content += `**[\`🔗\`](${buildURL(guildId, thread.id, msg.id)})${makeEmbedSpaces(2)}Update ${i}**`;
-        content += "\n";
-        content += msg.content;
+            content += "\n\n";
+            content += `**[\`🔗\`](${buildURL(guildId, thread.id, msg.id)})${makeEmbedSpaces(2)}Update ${i}**`;
+            content += "\n";
+            content += msg.content;
 
-        if (content.length > 4096) {
-            content = previousContent;
-            break;
+            if (content.length > 4096) {
+                content = previousContent;
+                break;
+            }
+
+            i++;
         }
-
-        i++;
     }
 
     return {
         title: thread.name,
-        color: 0xfc5858,
+        color: 0x5865f2,
         description: content,
         url: buildURL(guildId, thread.id, thread.id),
         footer: { text: `Auto-response invoked by ${invoker.tag}` }
