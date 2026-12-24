@@ -90,6 +90,13 @@ CREATE TABLE IF NOT EXISTS xp (
 
 CREATE INDEX IF NOT EXISTS "xpRankingIndex" ON xp (xp DESC, "userId");
 
+CREATE TABLE IF NOT EXISTS "xpRetroactiveClaims" (
+    "userId"       TEXT NOT NULL PRIMARY KEY,
+    "messageCount" INTEGER NOT NULL,
+    "awardedXp"    INTEGER NOT NULL,
+    "claimedAt"    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS "autoResponses" (
     name           TEXT NOT NULL PRIMARY KEY,
     match          TEXT NOT NULL,

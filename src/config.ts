@@ -179,7 +179,30 @@ const ConfigSchema = pipe(
 
         xp: object({
             eligibleCategories: optional(array(string()), []),
-            rewards: optional(record(string(), string()), {})
+            rewards: optional(record(string(), string()), {}),
+            retroactive: optional(
+                pipe(
+                    enabledConfig(
+                        {
+                            maxMessageId: optionalString()
+                        },
+                        {
+                            xpPerMessage: optional(pipe(number(), integer(), minValue(1)), 5),
+                            maxXp: optional(pipe(number(), integer(), minValue(0)), 5000)
+                        }
+                    ),
+                    check(
+                        input => !input.enabled || /^\d{17,20}$/.test(input.maxMessageId),
+                        "xp.retroactive.maxMessageId must be a valid Discord snowflake when enabled"
+                    )
+                ),
+                {
+                    enabled: true,
+                    maxMessageId: "1581360857777176667",
+                    xpPerMessage: 5,
+                    maxXp: 5000
+                }
+            )
         })
     }),
     check(
