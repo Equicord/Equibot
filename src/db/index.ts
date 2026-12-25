@@ -43,6 +43,13 @@ export interface DB {
         xp: number;
     };
 
+    xpRetroactiveClaims: {
+        userId: string;
+        messageCount: number;
+        awardedXp: number;
+        claimedAt: Generated<Date>;
+    };
+
     autoResponses: {
         name: string;
         match: string;

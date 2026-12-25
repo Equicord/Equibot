@@ -96,6 +96,15 @@ eligibleCategories = []
 # xp level = role id
 [xp.rewards]
 
+[xp.retroactive]
+enabled = true
+# snowflake id cutoff: only messages sent before this id count
+maxMessageId = "1581360857777176667" # 2026-12-12, level 10 embed perms cutoff
+# xp granted per historical message
+xpPerMessage = 5
+# maximum retroactive xp a user can claim (0 = no cap)
+maxXp = 5000
+
 # known issue command
 [knownIssues]
 enabled = false

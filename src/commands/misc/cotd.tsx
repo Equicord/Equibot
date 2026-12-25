@@ -21,12 +21,15 @@ defineCommand({
         const roleId = Config.roles[role];
         const guildRole = msg.guild!.roles.get(roleId)!;
         const color = toHexColorString(guildRole.colors.primaryColor);
+        const secondary =
+            guildRole.colors.secondaryColor != null ? toHexColorString(guildRole.colors.secondaryColor) : null;
         const image = await drawRoleIcon(color);
 
-        let label = color;
+        const colorText = secondary ? `${color} to ${secondary}` : color;
+        let label = colorText;
         if (role === "regular") {
             const match = guildRole.name.match(/\((.+)\)/i);
-            if (match) label = `${match[1]} (${color})`;
+            if (match) label = `${match[1]} (${colorText})`;
         }
 
         return reply(
